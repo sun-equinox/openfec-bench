@@ -6,6 +6,11 @@ from .cobra_adapter import (
     solve_cobra_pfba_baseline,
 )
 from .core import FECMPCController, FECSystem, simulate_fec, solve_static_fba
+from .kinetics import (
+    apply_kinetic_table,
+    michaelis_menten_elasticity,
+    sample_kinetic_draw,
+)
 from .systems import (
     build_glycolysis_paper,
     build_microbial_crossfeeding,
@@ -22,6 +27,9 @@ __all__ = [
     "from_cobra",
     "build_ecoli_core_overflow",
     "solve_cobra_pfba_baseline",
+    "michaelis_menten_elasticity",
+    "sample_kinetic_draw",
+    "apply_kinetic_table",
     "build_glycolysis_paper",
     "build_overflow_metabolism",
     "build_microbial_crossfeeding",

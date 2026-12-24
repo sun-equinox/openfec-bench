@@ -103,7 +103,9 @@ def build_overflow_metabolism(t_disturb: float = 0.0) -> FECSystem:
     )
 
 
-def build_microbial_crossfeeding(t_disturb: float = 0.0) -> FECSystem:
+def build_microbial_crossfeeding(
+    t_disturb: float = 0.0, shock_sp1: float = 0.25, shock_sp2: float = 0.0
+) -> FECSystem:
     """System 2: Two-species microbial cross-feeding community.
 
     States: [Met_A, Met_B, Energy_Sp1, Energy_Sp2]
@@ -152,7 +154,9 @@ def build_microbial_crossfeeding(t_disturb: float = 0.0) -> FECSystem:
         HA=HA,
         HB=HB,
         v_std=v_std,
-        w_func=lambda t: np.array([1.0 + (0.25 if t > t_disturb else 0.0), 1.0]),
+        w_func=lambda t, s1=float(shock_sp1), s2=float(shock_sp2), td=float(t_disturb): np.array(
+            [1.0 + (s1 if t > td else 0.0), 1.0 + (s2 if t > td else 0.0)]
+        ),
         state_names=["Met_A", "Met_B", "Energy_Sp1", "Energy_Sp2"],
         flux_names=["Sp1_expA (v1)", "Sp1_harvB (v2)", "Sp2_expB (v3)", "Sp2_harvA (v4)"],
         x0=x0,
@@ -163,7 +167,9 @@ def build_microbial_crossfeeding(t_disturb: float = 0.0) -> FECSystem:
     )
 
 
-def build_mito_energy_coupling(t_disturb: float = 0.0) -> FECSystem:
+def build_mito_energy_coupling(
+    t_disturb: float = 0.0, shock_frac: float = 0.20, oxphos_u_max: float | None = None
+) -> FECSystem:
     """System 3: Physiological glycolysis-mitochondria energy cascade.
 
     States: [FBP, Pyr, Mito_NADH, Cyt_ATP]
@@ -197,6 +203,13 @@ def build_mito_energy_coupling(t_disturb: float = 0.0) -> FECSystem:
     x0 = np.ones(4)
     u0 = np.full(4, 0.5)
 
+    u_min = np.full(4, 0.05) if oxphos_u_max is not None else None
+    u_max = (
+        np.array([2.5, 2.5, 2.5, float(oxphos_u_max)], dtype=float)
+        if oxphos_u_max is not None
+        else None
+    )
+
     return FECSystem(
         name="Glycolysis-Mitochondria Energy Coupling",
         S=S,
@@ -204,7 +217,9 @@ def build_mito_energy_coupling(t_disturb: float = 0.0) -> FECSystem:
         HA=HA,
         HB=HB,
         v_std=v_std,
-        w_func=lambda t: np.array([4.0 + (0.8 if t > t_disturb else 0.0)]),
+        w_func=lambda t, sf=float(shock_frac), td=float(t_disturb): np.array(
+            [4.0 + (4.0 * sf if t > td else 0.0)]
+        ),
         state_names=["FBP", "Pyr", "Mito_NADH", "Cyt_ATP"],
         flux_names=["PFK (v1)", "PK (v2)", "TCA (v3)", "OxPhos (v4)"],
         x0=x0,
@@ -212,4 +227,6 @@ def build_mito_energy_coupling(t_disturb: float = 0.0) -> FECSystem:
         xr_func=lambda t: np.array([1.0, 1.0, 1.0, 0.97]) if t > t_disturb else x0.copy(),
         x_min=np.array([0.1, 0.1, 0.2, 0.6]),
         x_max=np.array([np.inf, np.inf, np.inf, np.inf]),
+        u_min=u_min,
+        u_max=u_max,
     )

@@ -21,4 +21,5 @@ venv/
 # Large raw sweep artifacts / temporary files
 results/raw/
 results/phase1_smoke/
+results/phase2_smoke/
 *.tmp
