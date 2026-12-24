@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
 import numpy as np
@@ -38,6 +38,13 @@ class FECSystem:
     x_max: np.ndarray
     u_min: np.ndarray | None = None
     u_max: np.ndarray | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_cobra(cls, model: Any, **kwargs: Any) -> "FECSystem":
+        from .cobra_adapter import from_cobra as _from_cobra
+
+        return _from_cobra(model, **kwargs)
 
     def __post_init__(self) -> None:
         self.S = np.asarray(self.S, dtype=float)
