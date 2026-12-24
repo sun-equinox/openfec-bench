@@ -1,0 +1,9 @@
+# Core Phase 0 runtime (direct sparse OSQP, no cvxpy overhead required)
+numpy>=1.26
+scipy>=1.12
+osqp>=0.6.5
+matplotlib>=3.8
+pandas>=2.2
+
+# Phase 1: COBRApy / SBML metabolic model adapter
+cobra>=0.29

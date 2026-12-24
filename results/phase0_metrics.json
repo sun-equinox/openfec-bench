@@ -1,0 +1,185 @@
+{
+  "glycolysis_verify": {
+    "steady_state_residual": 0.0,
+    "runs": {
+      "R=3.0": {
+        "converged": true,
+        "max_slack": 0.0,
+        "max_x_min_violation": 0.0,
+        "key_state_min_post": 0.9379774733620309,
+        "key_state_p2p_post": 0.06842400589343234,
+        "settling_time_2pct": 3.6500000000000004,
+        "control_effort": 0.08504001001335798,
+        "elapsed_sec": 6.13
+      },
+      "R=4.25": {
+        "converged": true,
+        "max_slack": 0.0,
+        "max_x_min_violation": 0.0,
+        "key_state_min_post": 0.927384998256184,
+        "key_state_p2p_post": 0.09563564206512576,
+        "settling_time_2pct": 14.3,
+        "control_effort": 0.14398437884882165,
+        "elapsed_sec": 8.54
+      },
+      "R=5.5": {
+        "converged": true,
+        "max_slack": 0.0,
+        "max_x_min_violation": 0.0,
+        "key_state_min_post": 0.9171676791067236,
+        "key_state_p2p_post": 0.12558767620140054,
+        "settling_time_2pct": 40.01,
+        "control_effort": 0.5289715258442929,
+        "elapsed_sec": 8.55
+      }
+    }
+  },
+  "candidate_systems": {
+    "overflow_metabolism": {
+      "name": "Overflow Metabolism (Crabtree/Warburg)",
+      "steady_state_residual": 1.1102230246251565e-16,
+      "fba_pre": [
+        1.08,
+        1.08,
+        1.08,
+        0.0,
+        3.24
+      ],
+      "fba_post": [
+        1.8,
+        1.8,
+        1.1,
+        0.7,
+        3.3
+      ],
+      "runs": {
+        "Aggressive": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9381506263703715,
+          "key_state_p2p_post": 0.0585160402962952,
+          "settling_time_2pct": 0.35000000000000053,
+          "control_effort": 0.4791917058926618,
+          "elapsed_sec": 4.78
+        },
+        "Balanced": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9207933590968124,
+          "key_state_p2p_post": 0.07587330756985433,
+          "settling_time_2pct": 0.5500000000000007,
+          "control_effort": 0.31749796361375665,
+          "elapsed_sec": 4.95
+        },
+        "Conservative": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9038996640495057,
+          "key_state_p2p_post": 0.09276700261716098,
+          "settling_time_2pct": 0.8000000000000007,
+          "control_effort": 0.24809050098796792,
+          "elapsed_sec": 5.0
+        }
+      }
+    },
+    "microbial_crossfeeding": {
+      "name": "Microbial Cross-Feeding Community",
+      "steady_state_residual": 0.0,
+      "fba_pre": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "fba_post": [
+        1.0833,
+        1.1667,
+        1.1667,
+        1.0833
+      ],
+      "runs": {
+        "Aggressive": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9535187892094762,
+          "key_state_p2p_post": 0.04543954412385709,
+          "settling_time_2pct": 0.05000000000000071,
+          "control_effort": 0.1281189474621598,
+          "elapsed_sec": 4.59
+        },
+        "Balanced": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9469903850600876,
+          "key_state_p2p_post": 0.05196794827324569,
+          "settling_time_2pct": 0.05000000000000071,
+          "control_effort": 0.10855544931913153,
+          "elapsed_sec": 4.73
+        },
+        "Asym. Stiff Sp2": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9417047433134617,
+          "key_state_p2p_post": 0.057253590019871625,
+          "settling_time_2pct": 0.05000000000000071,
+          "control_effort": 0.1149488099092979,
+          "elapsed_sec": 4.88
+        }
+      }
+    },
+    "mito_energy_coupling": {
+      "name": "Glycolysis-Mitochondria Energy Coupling",
+      "steady_state_residual": 0.0,
+      "fba_pre": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "fba_post": [
+        1.2,
+        1.2,
+        1.2,
+        1.2
+      ],
+      "runs": {
+        "Aggressive": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9306361615493606,
+          "key_state_p2p_post": 0.06603050511730613,
+          "settling_time_2pct": 0.35000000000000053,
+          "control_effort": 0.5706712988759718,
+          "elapsed_sec": 4.59
+        },
+        "Balanced": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.912324421146452,
+          "key_state_p2p_post": 0.08434224552021474,
+          "settling_time_2pct": 0.5500000000000007,
+          "control_effort": 0.42713718734217987,
+          "elapsed_sec": 4.69
+        },
+        "Stiff OxPhos ($R_4$=20)": {
+          "converged": true,
+          "max_slack": 0.0,
+          "max_x_min_violation": 0.0,
+          "key_state_min_post": 0.9061561628230091,
+          "key_state_p2p_post": 0.09051050384365755,
+          "settling_time_2pct": 0.7000000000000002,
+          "control_effort": 0.6098406544469782,
+          "elapsed_sec": 4.63
+        }
+      }
+    }
+  }
+}
