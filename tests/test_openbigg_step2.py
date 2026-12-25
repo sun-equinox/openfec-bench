@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from track2 import build_antileakage_eval
 from track2.analyze_openbigg_kinetics import compute_consensus_table, compute_regression_metrics
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,6 +60,79 @@ class TestOpenBiGGStep2(unittest.TestCase):
         m = compute_regression_metrics(np.array([0.0, 1.0, 2.0, 3.0]), np.array([0.0, 1.0, 2.0, 3.0]))
         self.assertAlmostEqual(m["rmse"], 0.0)
         self.assertAlmostEqual(m["r2"], 1.0)
+
+    def test_antileakage_s3_local_mode_and_zero_leakage(self) -> None:
+        seq_leak = "M" + "ACDEFGHIKLMNPQRSTVWY" * 2
+        seq_clean_a = "G" + "ACDEFGHIKLMNPQRSTVWY" * 2
+        seq_clean_b = "A" + "ACDEFGHIKLMNPQRSTVWY" * 2
+        seq_km_dup = "V" + "ACDEFGHIKLMNPQRSTVWY" * 2
+
+        with tempfile.TemporaryDirectory() as tmp:
+            s3_dir = Path(tmp) / "s3_splits"
+            out_dir = Path(tmp) / "out"
+            s3_dir.mkdir()
+
+            pd.DataFrame(
+                [
+                    {"uniprot": "P00001", "sequence": seq_leak, "SMILES": "CCO", "log10kcat_mean": 1.0},
+                ]
+            ).to_csv(s3_dir / "kcat-random_trainval.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"uniprot": "P00002", "sequence": seq_clean_a, "SMILES": "CC(=O)O", "log10kcat_mean": 0.5},
+                ]
+            ).to_csv(s3_dir / "kcat-random_test.csv", index=False)
+            pd.DataFrame(
+                [
+                    # Deliberate exact (sequence, SMILES) leak matching trainval
+                    {"uniprot": "P00001", "sequence": seq_leak, "SMILES": "CCO", "log10kcat_mean": 1.0},
+                    # Clean held-out row
+                    {"uniprot": "P00003", "sequence": seq_clean_b, "SMILES": "C(C(=O)O)O", "log10kcat_mean": -0.2},
+                ]
+            ).to_csv(s3_dir / "kcat-seq_test_sequence_40cluster.csv", index=False)
+
+            pd.DataFrame(
+                [
+                    {"uniprot": "P00010", "sequence": seq_clean_a, "SMILES": "O", "log10km_mean": -0.5},
+                ]
+            ).to_csv(s3_dir / "km-random_trainval.csv", index=False)
+            pd.DataFrame(
+                [
+                    # Duplicate sequence with two different UniProt IDs -> must share one canonical pdbpath
+                    {"uniprot": "P00020", "sequence": seq_km_dup, "SMILES": "CCO", "log10km_mean": -0.8},
+                    {"uniprot": "P00021", "sequence": seq_km_dup, "SMILES": "CC(=O)O", "log10km_mean": -0.3},
+                ]
+            ).to_csv(s3_dir / "km-random_test.csv", index=False)
+
+            build_antileakage_eval.main(
+                [
+                    "--s3-data-dir",
+                    str(s3_dir),
+                    "--out-dir",
+                    str(out_dir),
+                    "--n-per-bin",
+                    "10",
+                    "--seed",
+                    "42",
+                ]
+            )
+
+            kc_path = out_dir / "eval_brenda_kcat_ood.csv"
+            km_path = out_dir / "eval_brenda_km_ood.csv"
+            summary_path = out_dir / "eval_manifest_summary.json"
+            self.assertTrue(kc_path.exists() and km_path.exists() and summary_path.exists())
+
+            df_kc = pd.read_csv(kc_path)
+            df_km = pd.read_csv(km_path)
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+
+            leaked_pairs = set(zip(df_kc["sequence"], df_kc["SMILES"]))
+            self.assertNotIn((seq_leak, "CCO"), leaked_pairs)
+            self.assertEqual(len(df_kc), 2)
+            self.assertEqual(summary["data_source"], "local_s3_capsule_data_update")
+            self.assertEqual(summary["kcat_leakage_check"]["exact_pair_overlap_before_filter"], 1)
+            self.assertEqual(summary["kcat_leakage_check"]["exact_pair_overlap_after_filter"], 0)
+            self.assertTrue((df_km.groupby("sequence")["pdbpath"].nunique() == 1).all())
 
 
 if __name__ == "__main__":
