@@ -1,0 +1,234 @@
+"""Cross-species BiGG catalog loader and 300-1,000 reaction scalability builders (Step 3)."""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import requests
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from openfec.cobra_adapter import DEFAULT_BUFFERED_METABOLITES, build_ecoli_core_overflow, from_cobra, load_cobra_model
+from openfec.core import FECSystem
+
+CACHE_MODELS = ROOT / "data" / "cache" / "models"
+CATALOG_OUT = ROOT / "data" / "phase3" / "bigg_species_catalog.json"
+
+BIGG_SPECIES_CATALOG: dict[str, dict[str, str]] = {
+    "e_coli_core": {"species": "E. coli core", "domain": "Bacteria", "url": ""},
+    "iAB_RBC_283": {"species": "Homo sapiens RBC", "domain": "Eukaryota", "url": "http://bigg.ucsd.edu/static/models/iAB_RBC_283.json"},
+    "iIT341": {"species": "H. pylori 26695", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iIT341.json"},
+    "iAF692": {"species": "M. barkeri", "domain": "Archaea", "url": "http://bigg.ucsd.edu/static/models/iAF692.json"},
+    "iSB619": {"species": "S. aureus N315", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iSB619.json"},
+    "iNF517": {"species": "L. lactis MG1363", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iNF517.json"},
+    "iHN637": {"species": "C. ljungdahlii", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iHN637.json"},
+    "iNJ661": {"species": "M. tuberculosis H37Rv", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iNJ661.json"},
+    "iYO844": {"species": "B. subtilis 168", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iYO844.json"},
+    "iMM904": {"species": "S. cerevisiae S288C", "domain": "Eukaryota", "url": "http://bigg.ucsd.edu/static/models/iMM904.json"},
+    "STM_v1_0": {"species": "S. Typhimurium LT2", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/STM_v1_0.json"},
+    "iYL1228": {"species": "K. pneumoniae MGH78578", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iYL1228.json"},
+    "iML1515": {"species": "E. coli K-12 iML1515", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iML1515.json"},
+    "iJN1463": {"species": "P. putida KT2440", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iJN1463.json"},
+}
+
+EXTENDED_BUFFERED = frozenset(
+    set(DEFAULT_BUFFERED_METABOLITES)
+    | {
+        "h_p", "h2o_p", "o2_p", "co2_p", "pi_p", "nh4_p", "h_m", "h2o_m", "o2_m", "co2_m",
+        "pi_m", "nh4_m", "h_e", "h2o_e", "o2_e", "co2_e", "pi_e", "nh4_e", "na1_c", "k_c",
+        "cl_c", "ca2_c", "mg2_c", "fe2_c", "fe3_c", "mn2_c", "zn2_c", "cu2_c", "ppi_c",
+        "so4_c", "q8_m", "nad_m", "nadp_m", "adp_m", "coa_m", "h2o2_c", "hco3_c",
+    }
+)
+
+
+def load_bigg_model(model_id: str, session: requests.Session | None = None) -> Any:
+    if model_id in ("e_coli_core", "textbook"):
+        return load_cobra_model("textbook")
+    CACHE_MODELS.mkdir(parents=True, exist_ok=True)
+    dest = CACHE_MODELS / f"{model_id}.json"
+    if not (dest.exists() and dest.stat().st_size > 1000):
+        if model_id not in BIGG_SPECIES_CATALOG:
+            raise KeyError(f"Unknown BiGG model_id: {model_id}")
+        s = session or requests.Session()
+        s.headers.update({"User-Agent": "OpenFEC-Bench/0.4"})
+        url = BIGG_SPECIES_CATALOG[model_id]["url"]
+        r = s.get(url, timeout=120)
+        r.raise_for_status()
+        dest.write_bytes(r.content)
+    return load_cobra_model(dest)
+
+
+def _pick_disturbance_reaction(model: Any, v_map: dict[str, float]) -> str:
+    """Choose active ATPM or highest-flux active ATP-consuming non-biomass internal reaction."""
+    if "ATPM" in model.reactions and abs(v_map.get("ATPM", 0.0)) > 1e-5:
+        return "ATPM"
+    atp = next((m for m in model.metabolites if m.id == "atp_c"), None)
+    best_rid, best_flux = "", 0.0
+    if atp is not None:
+        for r in model.reactions:
+            if getattr(r, "boundary", False) or r.id.startswith("EX_") or "biomass" in r.id.lower():
+                continue
+            coeff = r.metabolites.get(atp, 0.0)
+            v = v_map.get(r.id, 0.0)
+            if coeff * v < -1e-6 and abs(v) > best_flux:
+                best_rid, best_flux = r.id, abs(v)
+    if best_rid:
+        return best_rid
+    # Fallback: highest-flux active internal reaction
+    int_active = [
+        (abs(v_map[r.id]), r.id)
+        for r in model.reactions
+        if not getattr(r, "boundary", False) and not r.id.startswith("EX_") and abs(v_map.get(r.id, 0.0)) > 1e-5
+    ]
+    if not int_active:
+        raise RuntimeError(f"No active internal disturbance reaction found in {model.id}")
+    return max(int_active)[1]
+
+
+def _pick_key_metabolite(sys_obj: FECSystem) -> str:
+    for cand in ("atp_c", "nadh_c", "nadph_c", "g6p_c", "pyr_c"):
+        if cand in sys_obj.metadata["state_index"]:
+            return cand
+    return sys_obj.state_names[0]
+
+
+def build_species_fec_system(
+    model_id: str,
+    *,
+    shock_frac: float = 0.5,
+    sub_elasticity: float = 1.0,
+    flux_tol: float = 1e-9,
+    base_model: Any | None = None,
+    reference_fluxes: dict[str, float] | None = None,
+    u_max_default: float = 2.5,
+    x_min_default: float = 0.2,
+    key_x_min: float = 0.6,
+) -> tuple[FECSystem, str, str]:
+    """Build exact steady-state FECSystem for any BiGG species model. Returns (sys, dist_rxn, key_met)."""
+    from cobra.flux_analysis import pfba
+
+    if model_id == "e_coli_core":
+        s = build_ecoli_core_overflow(
+            o2_uptake_cap=12.0,
+            atpm_shock_frac=shock_frac,
+            substrate_elasticity=sub_elasticity,
+            base_model=base_model,
+            reference_fluxes=reference_fluxes,
+        )
+        return s, "ATPM", "atp_c"
+
+    m = load_bigg_model(model_id) if base_model is None else base_model.copy()
+    if reference_fluxes is None:
+        sol = pfba(m)
+        if sol.status != "optimal":
+            raise RuntimeError(f"pFBA failed on {model_id}: {sol.status}")
+        v_map = {r.id: float(sol.fluxes[r.id]) for r in m.reactions}
+    else:
+        v_map = dict(reference_fluxes)
+
+    dist_rid = _pick_disturbance_reaction(m, v_map)
+    # Build safely: exclude any cytosolic metabolite that touches an active exchange reaction
+    active_ex = [r for r in m.reactions if (getattr(r, "boundary", False) or r.id.startswith("EX_")) and abs(v_map.get(r.id, 0.0)) > flux_tol]
+    ex_mets = {met.id for r in active_ex for met in r.metabolites}
+    buffered = EXTENDED_BUFFERED | ex_mets
+
+    sys_obj = from_cobra(
+        m,
+        name=f"{model_id} (shock+{shock_frac*100:.0f}%)",
+        disturbance_reactions=(dist_rid,),
+        disturbance_step=shock_frac,
+        reference_fluxes=v_map,
+        flux_tol=flux_tol,
+        compartments=("c",),
+        buffered_metabolites=buffered,
+        substrate_elasticity=sub_elasticity,
+        u_max_default=u_max_default,
+        x_min_default=x_min_default,
+        propagate_exchange_caps=False,
+    )
+    key_met = _pick_key_metabolite(sys_obj)
+    ki = sys_obj.metadata["state_index"][key_met]
+    sys_obj.x_min[ki] = float(key_x_min)
+    return sys_obj, dist_rid, key_met
+
+
+def build_rich_reference_fluxes(model: Any, n_samples: int = 8, seed: int = 42) -> dict[str, float]:
+    """Blend optimal pFBA with diverse feasible uptake modes to activate 300-1,000 real reactions."""
+    from cobra.flux_analysis import pfba
+
+    rng = np.random.default_rng(seed)
+    m0 = model.copy()
+    sol0 = pfba(m0)
+    if sol0.status != "optimal":
+        raise RuntimeError(f"Base pFBA failed on {model.id}")
+    acc = np.array([float(sol0.fluxes[r.id]) for r in m0.reactions], dtype=float)
+    n_ok = 1
+
+    # Open secondary uptake exchanges slightly to recruit peripheral real pathways
+    uptakes = [r for r in m0.reactions if getattr(r, "boundary", False) and r.id.startswith("EX_") and r.upper_bound > 0]
+    for _ in range(n_samples):
+        mt = model.copy()
+        pick_idx = rng.choice(len(uptakes), size=min(12, len(uptakes)), replace=False)
+        for idx in pick_idx:
+            rid = uptakes[int(idx)].id
+            mt.reactions.get_by_id(rid).lower_bound = -0.3
+        try:
+            st = pfba(mt)
+            if st.status == "optimal":
+                acc += np.array([float(st.fluxes[r.id]) for r in m0.reactions], dtype=float)
+                n_ok += 1
+        except Exception:
+            continue
+    mean_v = acc / n_ok
+    return {r.id: float(mean_v[i]) for i, r in enumerate(m0.reactions)}
+
+
+def download_and_audit_bigg_catalog(model_ids: list[str] | None = None) -> list[dict[str, Any]]:
+    ids = model_ids or list(BIGG_SPECIES_CATALOG.keys())
+    session = requests.Session()
+    session.headers.update({"User-Agent": "OpenFEC-Bench/0.4"})
+    rows: list[dict[str, Any]] = []
+    for mid in ids:
+        t0 = time.perf_counter()
+        meta = BIGG_SPECIES_CATALOG[mid]
+        try:
+            model = load_bigg_model(mid, session)
+            sys_obj, dist_rid, key_met = build_species_fec_system(mid, base_model=model)
+            row = {
+                "model_id": mid,
+                "species": meta["species"],
+                "domain": meta["domain"],
+                "total_rxns": len(model.reactions),
+                "total_mets": len(model.metabolites),
+                "nx": sys_obj.nx,
+                "nv": sys_obj.nv,
+                "nu": sys_obj.nu,
+                "disturbance_rxn": dist_rid,
+                "key_met": key_met,
+                "ss_residual": float(sys_obj.metadata["steady_state_residual"]),
+                "feasible": True,
+                "error": "",
+                "elapsed_sec": round(time.perf_counter() - t0, 2),
+            }
+            print(f"  [OK] {mid:12s} | rxns={row['total_rxns']:4d} | active(nx={row['nx']:3d}, nv={row['nv']:3d}) | dist={dist_rid:10s} | key={key_met:8s} | ss={row['ss_residual']:.1e}", flush=True)
+        except Exception as exc:
+            row = {"model_id": mid, "species": meta["species"], "domain": meta["domain"], "feasible": False, "error": str(exc)[:180], "elapsed_sec": round(time.perf_counter() - t0, 2)}
+            print(f"  [FAIL] {mid:12s} | {row['error']}", flush=True)
+        rows.append(row)
+    CATALOG_OUT.parent.mkdir(parents=True, exist_ok=True)
+    CATALOG_OUT.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    return rows
+
+
+if __name__ == "__main__":
+    audit = download_and_audit_bigg_catalog()
+    ok = sum(1 for r in audit if r["feasible"])
+    print(f"\n[Catalog] Verified {ok}/{len(audit)} BiGG species -> {CATALOG_OUT}")

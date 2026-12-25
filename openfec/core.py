@@ -88,6 +88,18 @@ class FECSystem:
         w = self.eval_w(t)
         return self.S @ v + self.Sw @ w
 
+    def linearize_continuous(
+        self, x: np.ndarray, u: np.ndarray, w: np.ndarray
+    ) -> tuple[sp.csc_matrix, sp.csc_matrix, np.ndarray]:
+        """Return sparse continuous-time Jacobian (Ac, Bc, bc) in fold-change coordinates."""
+        v = self.flux(x, u)
+        f0 = self.S @ v + self.Sw @ w
+        inv_x = 1.0 / np.maximum(x, 1e-12)
+        Ac = (inv_x[:, None] * self.S) @ (v[:, None] * self.HA)
+        Bc = (inv_x[:, None] * self.S) @ (v[:, None] * self.HB)
+        bc = inv_x * f0
+        return sp.csc_matrix(Ac), sp.csc_matrix(Bc), bc
+
     def linearize_discretize(
         self, dt: float, x: np.ndarray, u: np.ndarray, w: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -129,13 +141,17 @@ class FECMPCController:
         T_horizon: float,
         max_step_dlogu: float | None = 0.5,
         slack_weight: float = 1e5,
+        discretization: str = "van_loan",
     ) -> None:
+        if discretization not in ("van_loan", "implicit_euler"):
+            raise ValueError(f"Unknown discretization '{discretization}'.")
         self.system = system
         self.dt_pred = float(dt_pred)
         self.N = max(1, int(round(T_horizon / dt_pred)))
         self.nx = system.nx
         self.nu = system.nu
         self.max_step_dlogu = max_step_dlogu
+        self.discretization = discretization
 
         Q = np.asarray(Q, dtype=float)
         R = np.asarray(R, dtype=float)
@@ -148,24 +164,25 @@ class FECMPCController:
         self.nz_s = nx * N
         self.nz = self.nz_x + self.nz_u + self.nz_s
 
-        # Build constant upper-triangular Hessian P once (multiply by 2 for 1/2 z^T P z).
-        P_dense = np.zeros((self.nz, self.nz), dtype=float)
-        for k in range(N):
-            ix = slice(k * nx, (k + 1) * nx)
-            P_dense[ix, ix] += 2.0 * self.Q
+        # Build constant upper-triangular sparse Hessian P once (exact match to 1/2 z^T P z).
+        Q_sp = sp.csc_matrix(2.0 * self.Q)
+        P_x = sp.block_diag(
+            [sp.kron(sp.eye(N, format="csc"), Q_sp, format="csc"), sp.csc_matrix((nx, nx))],
+            format="csc",
+        )
 
-            iu = slice(self.nz_x + k * nu, self.nz_x + (k + 1) * nu)
-            P_dense[iu, iu] += 2.0 * self.R
-            if k > 0:
-                iu_prev = slice(self.nz_x + (k - 1) * nu, self.nz_x + k * nu)
-                P_dense[iu_prev, iu_prev] += 2.0 * self.R
-                P_dense[iu_prev, iu] -= 2.0 * self.R
-                P_dense[iu, iu_prev] -= 2.0 * self.R
+        R_sp = sp.csc_matrix(2.0 * self.R)
+        if N == 1:
+            M_u = sp.csc_matrix([[1.0]])
+        else:
+            diag_u = np.full(N, 2.0, dtype=float)
+            diag_u[-1] = 1.0
+            off_u = np.full(N - 1, -1.0, dtype=float)
+            M_u = sp.diags([off_u, diag_u, off_u], offsets=[-1, 0, 1], format="csc")
+        P_u = sp.kron(M_u, R_sp, format="csc")
 
-            isl = slice(self.nz_x + self.nz_u + k * nx, self.nz_x + self.nz_u + (k + 1) * nx)
-            P_dense[isl, isl] += 2.0 * slack_weight * np.eye(nx)
-
-        self.P = sp.triu(sp.csc_matrix(P_dense), format="csc")
+        P_s = sp.eye(self.nz_s, format="csc") * (2.0 * slack_weight)
+        self.P = sp.triu(sp.block_diag([P_x, P_u, P_s], format="csc"), format="csc")
 
         # Pre-build constant constraint blocks.
         self._init_block = sp.hstack(
@@ -212,7 +229,6 @@ class FECMPCController:
         nx, nu, N = self.nx, self.nu, self.N
         w_now = self.system.eval_w(t)
         xr_now = np.asarray(self.system.xr_func(t), dtype=float)
-        Ad, Bd, bb = self.system.linearize_discretize(self.dt_pred, x_now, u_now, w_now)
 
         logx_init = np.log(np.maximum(x_now, 1e-12))
         logu_init = np.log(np.maximum(u_now, 1e-12))
@@ -222,14 +238,25 @@ class FECMPCController:
         q_step = 2.0 * (self.Q @ (logx_init - logx_r))
         q[: N * nx] = np.tile(q_step, N)
 
-        # Dynamics: dlogx_{k+1} - Ad dlogx_k - Bd dlogu_k = bb
         I_N = sp.eye(N, format="csc")
-        dyn_x = self._dyn_eye_next - sp.hstack(
-            [sp.kron(I_N, sp.csc_matrix(Ad), format="csc"), self._dyn_pad_k], format="csc"
-        )
-        dyn_u = -sp.kron(I_N, sp.csc_matrix(Bd), format="csc")
+        if self.discretization == "implicit_euler":
+            Ac_sp, Bc_sp, bc = self.system.linearize_continuous(x_now, u_now, w_now)
+            lhs_next = sp.eye(nx, format="csc") - self.dt_pred * Ac_sp
+            dyn_x = sp.hstack(
+                [sp.csc_matrix((N * nx, nx)), sp.kron(I_N, lhs_next, format="csc")], format="csc"
+            ) - sp.hstack([sp.eye(N * nx, format="csc"), self._dyn_pad_k], format="csc")
+            dyn_u = -sp.kron(I_N, self.dt_pred * Bc_sp, format="csc")
+            bb_rep = np.tile(self.dt_pred * bc, N)
+            osqp_tol, use_polish = 1e-5, False
+        else:
+            Ad, Bd, bb = self.system.linearize_discretize(self.dt_pred, x_now, u_now, w_now)
+            dyn_x = self._dyn_eye_next - sp.hstack(
+                [sp.kron(I_N, sp.csc_matrix(Ad), format="csc"), self._dyn_pad_k], format="csc"
+            )
+            dyn_u = -sp.kron(I_N, sp.csc_matrix(Bd), format="csc")
+            bb_rep = np.tile(bb, N)
+            osqp_tol, use_polish = 1e-6, True
         dyn_block = sp.hstack([dyn_x, dyn_u, self._zero_s], format="csc")
-        bb_rep = np.tile(bb, N)
 
         # Soft state lower bound: dlogx_k + s_k >= log(x_min) - logx_init
         l_slack_step = np.where(self._has_x_min, self._log_x_min - logx_init, -np.inf)
@@ -267,10 +294,10 @@ class FECMPCController:
             l=l,
             u=u,
             verbose=False,
-            eps_abs=1e-6,
-            eps_rel=1e-6,
+            eps_abs=osqp_tol,
+            eps_rel=osqp_tol,
             max_iter=4000,
-            polish=True,
+            polishing=use_polish,
         )
         res = solver.solve()
         if res.info.status_val not in (1, 2) or res.x is None:
@@ -308,10 +335,16 @@ def simulate_fec(
     t_disturb: float = 0.0,
     key_state_idx: int = 0,
     max_step_dlogu: float | None = 0.5,
+    dt_pred: float | None = None,
+    discretization: str = "van_loan",
 ) -> dict[str, Any]:
     """Run closed-loop FEC-MPC simulation and compute dynamic metrics."""
     ctrl = FECMPCController(
-        system, Q, R, dt_pred=dt, T_horizon=T_horizon, max_step_dlogu=max_step_dlogu
+        system, Q, R,
+        dt_pred=dt if dt_pred is None else dt_pred,
+        T_horizon=T_horizon,
+        max_step_dlogu=max_step_dlogu,
+        discretization=discretization,
     )
     nsim = int(round((t_end - t_init) / dt))
     t_arr = t_init + dt * np.arange(nsim + 1)
