@@ -25,18 +25,18 @@
     "seq<=80%": 160,
     "seq<=99%": 160
   },
-  "eval_kcat_rows": 898,
+  "eval_kcat_rows": 772,
   "eval_kcat_bins": {
     "in_dist_test": 160,
-    "seq<=60%": 160,
     "seq<=99%": 160,
     "seq<=80%": 160,
-    "seq<=40%": 157,
-    "seq<=20%": 101
+    "seq<=60%": 160,
+    "seq<=40%": 132
   },
   "leakage_audit": {
     "total_openbigg_proteins": 1746,
     "exact_seq_in_eval_or_train_cache": 789,
     "novel_protein_fraction": 0.5481
-  }
+  },
+  "eval_kcat_source_note": "Rebuilt from S3 capsule_data_update CatPred-DB kcat held-out splits (0 exact (seq, SMILES) overlap with kcat-random_trainval.csv) to align with reproduce_checkpoints/kcat."
 }
