@@ -25,11 +25,20 @@ if str(ROOT) not in sys.path:
 
 from openfec.cobrak_bridge import run_three_generation_point
 from openfec.core import simulate_fec
+import dataclasses
 from openfec.multispecies import (
     CATALOG_OUT,
     build_rich_reference_fluxes,
     build_species_fec_system,
     load_bigg_model,
+)
+from openfec.phase3_extra import (
+    build_aux_ultra_jobs,
+    build_catpred_closedloop_jobs,
+    build_ecoli_4d_jobs,
+    run_aux_ultra_job,
+    run_catpred_closedloop_job,
+    run_ecoli_4d_job,
 )
 from openfec.plotting_phase3 import (
     plot_phase3_cobrak_threeway,
@@ -55,22 +64,34 @@ def _get_cached_species(model_id: str) -> tuple[Any, dict[str, float]]:
     return _MODEL_CACHE[model_id]
 
 
+_BASE_SYS_CACHE: dict[str, tuple[Any, str, str]] = {}
+
+
+def _get_cached_base_sys(model_id: str) -> tuple[Any, str, str]:
+    if model_id not in _BASE_SYS_CACHE:
+        base_m, v_map = _get_cached_species(model_id)
+        _BASE_SYS_CACHE[model_id] = build_species_fec_system(
+            model_id, shock_frac=0.0, sub_elasticity=1.0, base_model=base_m, reference_fluxes=v_map
+        )
+    return _BASE_SYS_CACHE[model_id]
+
+
 def _run_cs_job(job: dict[str, Any]) -> dict[str, Any]:
     t0 = time.perf_counter()
     mid = job["model_id"]
-    base_m, v_map = _get_cached_species(mid)
-    sys_obj, dist_rid, key_met = build_species_fec_system(
-        mid,
-        shock_frac=job["shock_frac"],
-        sub_elasticity=job["sub_e"],
-        base_model=base_m,
-        reference_fluxes=v_map,
+    base_sys, dist_rid, key_met = _get_cached_base_sys(mid)
+    w0 = np.asarray(base_sys.metadata["w0"], dtype=float)
+    step = float(job["shock_frac"])
+    sys_obj = dataclasses.replace(
+        base_sys,
+        HA=base_sys.HA * float(job["sub_e"]),
+        w_func=lambda t, wb=w0, st=step: wb * (1.0 + (st if t > 0.0 else 0.0)),
     )
     ki = sys_obj.metadata["state_index"][key_met]
     q_diag = np.full(sys_obj.nx, 0.05, dtype=float)
     q_diag[ki] = 1.0
     r_diag = np.full(sys_obj.nu, float(job["R_scale"]), dtype=float)
-    disc = "implicit_euler" if sys_obj.nv >= 100 else "van_loan"
+    disc = "implicit_euler" if sys_obj.nv >= 80 else "van_loan"
     res = simulate_fec(
         sys_obj, Q=q_diag, R=r_diag,
         t_init=job["t_init"], t_end=job["t_end"], dt=job["dt"], T_horizon=job["T_horizon"],
@@ -168,7 +189,11 @@ def _export_sciml_trajectories(model_ids: list[str], out_npz: Path) -> int:
             ki = sys_obj.metadata["state_index"][key_met]
             q_diag = np.full(sys_obj.nx, 0.05)
             q_diag[ki] = 1.0
-            res = simulate_fec(sys_obj, Q=q_diag, R=np.full(sys_obj.nu, 10.0), t_init=-0.25, t_end=1.5, dt=0.05, T_horizon=0.35, t_disturb=0.0, key_state_idx=ki)
+            res = simulate_fec(
+                sys_obj, Q=q_diag, R=np.full(sys_obj.nu, 10.0),
+                t_init=-0.25, t_end=1.5, dt=0.05, T_horizon=0.35, t_disturb=0.0,
+                key_state_idx=ki, discretization="implicit_euler" if sys_obj.nv >= 80 else "van_loan",
+            )
             payload[f"{mid}__t"] = res["t"]
             payload[f"{mid}__x"] = res["x"].astype(np.float32)
             payload[f"{mid}__u"] = res["u"].astype(np.float32)
@@ -216,8 +241,11 @@ def main() -> None:
 
     out_dir = args.out_dir or (ROOT / "results" / ("phase3_smoke" if args.mode == "smoke" else "phase3"))
     out_dir.mkdir(parents=True, exist_ok=True)
-    mods = ("cross_species", "scalability", "cobrak_threeway") if args.modules == "all" else tuple(x.strip() for x in args.modules.split(","))
+    all_mods = ("cross_species", "ecoli_4d_cube", "catpred_closedloop", "aux_ultra", "scalability", "cobrak_threeway")
+    mods = all_mods if args.modules == "all" else tuple(x.strip() for x in args.modules.split(","))
     smoke = args.mode == "smoke"
+    ckpt_dir = out_dir / "checkpoints"
+    ckpt_dir.mkdir(exist_ok=True)
     summary: dict[str, Any] = {"mode": args.mode, "workers": args.workers}
 
     # Load verified species from catalog audit (keep fast subset in smoke)
@@ -228,21 +256,57 @@ def main() -> None:
     cs_models = [m for m in cat if m in ("e_coli_core", "iAB_RBC_283", "iIT341", "iSB619", "iNF517")][:4] if smoke else cat
 
     if "cross_species" in mods:
-        rs = [2.0, 20.0] if smoke else np.logspace(np.log10(0.2), np.log10(300.0), 18).tolist()
-        shs = [0.4, 0.8] if smoke else np.linspace(0.2, 1.4, 14).tolist()
+        rs = [2.0, 20.0] if smoke else np.logspace(np.log10(0.2), np.log10(300.0), 10).tolist()
+        shs = [0.4, 0.8] if smoke else np.linspace(0.2, 1.4, 8).tolist()
         subs = [1.0] if smoke else [0.25, 0.5, 0.75, 1.0, 1.25]
-        dt, t0, t1, th = (0.05, -0.25, 1.25, 0.3) if smoke else (0.04, -0.4, 2.0, 0.4)
-        jobs = [{"model_id": mid, "R_scale": float(rv), "shock_frac": float(sh), "sub_e": float(se), "dt": dt, "t_init": t0, "t_end": t1, "T_horizon": th}
-                for mid in cs_models for rv in rs for sh in shs for se in subs]
-        print(f"[Phase 3:cross_species] models={len(cs_models)} | jobs={len(jobs)} | workers={args.workers}", flush=True)
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            df_cs = pd.DataFrame(list(pool.map(_run_cs_job, jobs)))
+        dt, t0, t1, th = (0.05, -0.25, 1.25, 0.3) if smoke else (0.05, -0.2, 1.3, 0.3)
+        parts: list[pd.DataFrame] = []
+        for mid in cs_models:
+            cpath = ckpt_dir / f"cs_{mid}.csv"
+            if cpath.exists() and not smoke:
+                parts.append(pd.read_csv(cpath))
+                continue
+            sp_jobs = [{"model_id": mid, "R_scale": float(rv), "shock_frac": float(sh), "sub_e": float(se), "dt": dt, "t_init": t0, "t_end": t1, "T_horizon": th}
+                       for rv in rs for sh in shs for se in subs]
+            print(f"[Phase 3:cross_species] {mid} | jobs={len(sp_jobs)} | workers={args.workers}", flush=True)
+            with ProcessPoolExecutor(max_workers=args.workers) as pool:
+                df_sp = pd.DataFrame(list(pool.map(_run_cs_job, sp_jobs)))
+            df_sp.to_csv(cpath, index=False)
+            parts.append(df_sp)
+        df_cs = pd.concat(parts, ignore_index=True)
         df_cs.to_csv(out_dir / "phase3_cross_species.csv", index=False)
         plot_phase3_cross_species(df_cs, out_dir / "phase3_cross_species.png")
         summary["cross_species_jobs"] = int(len(df_cs))
         summary["cross_species_conv_rate"] = round(float(df_cs["converged"].mean()), 4)
-        n_traj = _export_sciml_trajectories(cs_models[:3] if smoke else cs_models[:8], out_dir / "sciml_trajectories.npz")
+        n_traj = _export_sciml_trajectories(cs_models[:3] if smoke else cs_models, out_dir / "sciml_trajectories.npz")
         summary["sciml_trajectories"] = n_traj
+
+    if "ecoli_4d_cube" in mods:
+        e_jobs = build_ecoli_4d_jobs(args.mode)
+        print(f"[Phase 3:ecoli_4d_cube] jobs={len(e_jobs)} | workers={args.workers}", flush=True)
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            df_4d = pd.DataFrame(list(pool.map(run_ecoli_4d_job, e_jobs)))
+        df_4d.to_csv(out_dir / "phase3_ecoli_4d_cube.csv", index=False)
+        summary["ecoli_4d_jobs"] = int(len(df_4d))
+        summary["ecoli_4d_conv_rate"] = round(float(df_4d["converged"].mean()), 4)
+
+    if "catpred_closedloop" in mods:
+        cp_jobs = build_catpred_closedloop_jobs(args.mode)
+        print(f"[Phase 3:catpred_closedloop] jobs={len(cp_jobs)} | workers={args.workers}", flush=True)
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            df_cp = pd.DataFrame(list(pool.map(run_catpred_closedloop_job, cp_jobs)))
+        df_cp.to_csv(out_dir / "phase3_catpred_closedloop.csv", index=False)
+        summary["catpred_closedloop_jobs"] = int(len(df_cp))
+        summary["catpred_closedloop_conv_rate"] = round(float(df_cp["converged"].mean()), 4)
+
+    if "aux_ultra" in mods:
+        au_jobs = build_aux_ultra_jobs(args.mode)
+        print(f"[Phase 3:aux_ultra] jobs={len(au_jobs)} | workers={args.workers}", flush=True)
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            df_au = pd.DataFrame(list(pool.map(run_aux_ultra_job, au_jobs)))
+        df_au.to_csv(out_dir / "phase3_aux_ultra.csv", index=False)
+        summary["aux_ultra_jobs"] = int(len(df_au))
+        summary["aux_ultra_conv_rate"] = round(float(df_au["converged"].mean()), 4)
 
     if "scalability" in mods:
         print(f"[Phase 3:scalability] mode={args.mode}", flush=True)
@@ -268,6 +332,10 @@ def main() -> None:
         summary["cobrak_jobs"] = int(len(df_ck))
         summary["cobrak_backend"] = str(df_ck["cobrak_backend"].iloc[0]) if not df_ck.empty else "none"
 
+    summary["total_jobs"] = sum(
+        int(summary.get(k, 0))
+        for k in ("cross_species_jobs", "ecoli_4d_jobs", "catpred_closedloop_jobs", "aux_ultra_jobs", "cobrak_jobs")
+    )
     (out_dir / "phase3_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     _write_hf_card(out_dir, summary)
     print("[Phase 3] Done:", json.dumps(summary, indent=2))

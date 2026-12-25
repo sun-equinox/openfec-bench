@@ -128,6 +128,7 @@ def _solve_cobrak_native_or_fallback(
         # Native klamt-lab/COBRA-k path (used on GCP Linux Python 3.11+ venv with IPOPT/HiGHS)
         from cobrak.dataclasses import Enzyme, EnzymeReactionData, Metabolite, Model, Reaction
         from cobrak.lps import perform_lp_optimization
+        from cobrak.standard_solvers import GLPK, HIGHS
 
         mets = {m.id: Metabolite(name=m.name) for m in model.metabolites}
         enzymes: dict[str, Enzyme] = {}
@@ -158,20 +159,53 @@ def _solve_cobrak_native_or_fallback(
             enzymes=enzymes,
             max_prot_pool=float(e_pool_g_gdw),
         )
-        opt = perform_lp_optimization(
-            cobrak_model=ck_model,
-            objective_target="Biomass_Ecoli_core",
-            objective_sense=+1,
-            with_enzyme_constraints=True,
-            with_thermodynamic_constraints=False,
-        )
-        return {
-            "backend": "cobrak_native",
-            "status": "optimal" if opt else "infeasible",
-            "biomass": float(opt.get("Biomass_Ecoli_core", float("nan"))),
-            "ackr": abs(float(opt.get("ACKr", float("nan")))),
-            "e_pool_frac": float("nan"),
-        }
+        opt = None
+        for lp_solver in (HIGHS, GLPK):
+            try:
+                opt = perform_lp_optimization(
+                    cobrak_model=ck_model,
+                    objective_target="Biomass_Ecoli_core",
+                    objective_sense=+1,
+                    with_enzyme_constraints=True,
+                    with_thermodynamic_constraints=False,
+                    solver=lp_solver,
+                )
+                break
+            except Exception:
+                opt = None
+        if opt is not None:
+            lp_bio = float(opt.get("Biomass_Ecoli_core", float("nan")))
+            nlp_bio = lp_bio
+            backend_tag = "cobrak_native_lp"
+            if lp_bio > 1e-6:
+                try:
+                    from cobrak.nlps import perform_nlp_irreversible_optimization_with_active_reacs_only
+                    from cobrak.standard_solvers import IPOPT
+
+                    v_dict = {r_id: (0.0, max(1.0, abs(val) * 2.0)) for r_id, val in opt.items() if r_id in ck_model.reactions}
+                    nlp_opt = perform_nlp_irreversible_optimization_with_active_reacs_only(
+                        cobrak_model=ck_model,
+                        objective_target="Biomass_Ecoli_core",
+                        objective_sense=+1,
+                        optimization_dict=opt,
+                        variability_dict=v_dict,
+                        with_kappa=True,
+                        with_gamma=False,
+                        solver=IPOPT,
+                    )
+                    if nlp_opt and "Biomass_Ecoli_core" in nlp_opt:
+                        nlp_bio = float(nlp_opt["Biomass_Ecoli_core"])
+                        backend_tag = "cobrak_native_nlp"
+                except Exception:
+                    pass
+            return {
+                "backend": backend_tag,
+                "status": "optimal",
+                "lp_biomass": lp_bio,
+                "biomass": nlp_bio,
+                "ackr": abs(float(opt.get("ACKr", float("nan")))),
+                "e_pool_frac": float("nan"),
+            }
 
     # Exact Michaelis-Menten saturation proxy: kappa_j = prod_i (x_i / (x_i + Km_ij))
     sat_factors: dict[str, float] = {}

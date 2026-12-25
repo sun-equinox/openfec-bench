@@ -139,8 +139,13 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     df_km = pd.read_csv(DATA_DIR / "openbigg_km_input.csv")
     eval_km_path = DATA_DIR / "eval_brenda_km_ood.csv"
+    eval_kc_path = DATA_DIR / "eval_brenda_kcat_ood.csv"
+    df_kc = pd.read_csv(DATA_DIR / "openbigg_kcat_input.csv")
     df_eval_km = pd.read_csv(eval_km_path) if eval_km_path.exists() else pd.DataFrame(columns=["pair_id", "true_log10", "seq_id_bin"])
+    df_eval_kc = pd.read_csv(eval_kc_path) if eval_kc_path.exists() else pd.DataFrame(columns=["pair_id", "true_log10", "seq_id_bin"])
 
+    df_open_kc_preds = pd.DataFrame()
+    df_eval_kc_preds = pd.DataFrame()
     if args.dry_run_synthetic:
         if df_eval_km.empty:
             df_eval_km = pd.DataFrame(
@@ -154,13 +159,22 @@ def main() -> None:
     else:
         open_files = sorted(args.preds_dir.glob("preds_*_openbigg_km.csv"))
         eval_files = sorted(args.preds_dir.glob("preds_*_eval_km.csv"))
+        open_kc_files = sorted(args.preds_dir.glob("preds_*_openbigg_kcat.csv"))
+        eval_kc_files = sorted(args.preds_dir.glob("preds_*_eval_kcat.csv"))
         if not open_files:
             raise FileNotFoundError(f"No preds_*_openbigg_km.csv found in {args.preds_dir}")
         df_open_preds = pd.concat([pd.read_csv(f) for f in open_files], ignore_index=True)
         df_eval_preds = pd.concat([pd.read_csv(f) for f in eval_files], ignore_index=True) if eval_files else pd.DataFrame()
+        df_open_kc_preds = pd.concat([pd.read_csv(f) for f in open_kc_files], ignore_index=True) if open_kc_files else pd.DataFrame()
+        df_eval_kc_preds = pd.concat([pd.read_csv(f) for f in eval_kc_files], ignore_index=True) if eval_kc_files else pd.DataFrame()
 
     df_cons = compute_consensus_table(df_km, df_open_preds)
     df_cons.to_csv(out_dir / "openbigg_kinetics_km_consensus.csv", index=False)
+
+    df_kc_cons = pd.DataFrame()
+    if not df_open_kc_preds.empty:
+        df_kc_cons = compute_consensus_table(df_kc, df_open_kc_preds)
+        df_kc_cons.to_csv(out_dir / "openbigg_kinetics_kcat_consensus.csv", index=False)
 
     lb_rows: list[dict[str, Any]] = []
     df_eval_merged = pd.DataFrame()
@@ -169,6 +183,18 @@ def main() -> None:
         for (mname, sbin), g in df_eval_merged.groupby(["model_name", "seq_id_bin"]):
             m = compute_regression_metrics(g["true_log10"].to_numpy(), g["pred_log10"].to_numpy())
             lb_rows.append({"param": "km", "model_name": mname, "seq_id_bin": sbin, **m})
+        for mname, g in df_eval_merged.groupby("model_name"):
+            m = compute_regression_metrics(g["true_log10"].to_numpy(), g["pred_log10"].to_numpy())
+            lb_rows.append({"param": "km", "model_name": mname, "seq_id_bin": "ALL", **m})
+    df_eval_kc_merged = pd.DataFrame()
+    if not df_eval_kc_preds.empty and not df_eval_kc.empty:
+        df_eval_kc_merged = df_eval_kc_preds.merge(df_eval_kc[["pair_id", "true_log10", "seq_id_bin"]], on="pair_id", how="inner")
+        for (mname, sbin), g in df_eval_kc_merged.groupby(["model_name", "seq_id_bin"]):
+            m = compute_regression_metrics(g["true_log10"].to_numpy(), g["pred_log10"].to_numpy())
+            lb_rows.append({"param": "kcat", "model_name": mname, "seq_id_bin": sbin, **m})
+        for mname, g in df_eval_kc_merged.groupby("model_name"):
+            m = compute_regression_metrics(g["true_log10"].to_numpy(), g["pred_log10"].to_numpy())
+            lb_rows.append({"param": "kcat", "model_name": mname, "seq_id_bin": "ALL", **m})
     df_lb = pd.DataFrame(lb_rows)
     df_lb.to_csv(out_dir / "openbigg_ood_leaderboard.csv", index=False)
 
@@ -178,10 +204,15 @@ def main() -> None:
         cp = df_eval_merged[(df_eval_merged["model_name"] == "CatPred") & df_eval_merged["sd_epistemic"].notna()]
         if len(cp) >= 10:
             err_rho = round(float(spearmanr(cp["sd_epistemic"], (cp["pred_log10"] - cp["true_log10"]).abs())[0]), 4)
+    kc_err_rho = float("nan")
+    if not df_eval_kc_merged.empty:
+        cpk = df_eval_kc_merged[(df_eval_kc_merged["model_name"] == "CatPred") & df_eval_kc_merged["sd_epistemic"].notna()]
+        if len(cpk) >= 10:
+            kc_err_rho = round(float(spearmanr(cpk["sd_epistemic"], (cpk["pred_log10"] - cpk["true_log10"]).abs())[0]), 4)
     dis_rho = float("nan")
     if "sd_epistemic" in df_cons.columns:
         valid = df_cons[["sd_epistemic", "cross_model_std"]].dropna()
-        if len(valid) >= 10:
+        if len(valid) >= 10 and valid["cross_model_std"].std() > 1e-12:
             dis_rho = round(float(spearmanr(valid["sd_epistemic"], valid["cross_model_std"])[0]), 4)
 
     plot_ood_benchmark(df_lb, df_eval_merged, out_dir / "openbigg_ood_benchmark.png", is_synthetic=args.dry_run_synthetic)
@@ -190,8 +221,12 @@ def main() -> None:
     summary = {
         "synthetic": bool(args.dry_run_synthetic),
         "n_openbigg_km_pairs": int(len(df_cons)),
+        "n_openbigg_kcat_pairs": int(len(df_kc_cons)),
+        "n_eval_km_pairs": int(len(df_eval_merged)),
+        "n_eval_kcat_pairs": int(len(df_eval_kc_merged)),
         "outlier_pct": round(100.0 * float(df_cons["outlier_flag"].mean()), 2),
         "epistemic_err_spearman": err_rho,
+        "kcat_epistemic_err_spearman": kc_err_rho,
         "epistemic_disagree_spearman": dis_rho,
         "models_present": sorted(df_open_preds["model_name"].unique().tolist()),
     }

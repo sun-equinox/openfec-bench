@@ -1,0 +1,17 @@
+{
+  "mode": "full",
+  "workers": 8,
+  "cross_species_jobs": 7856,
+  "cross_species_conv_rate": 0.8206,
+  "sciml_trajectories": 14,
+  "ecoli_4d_jobs": 18000,
+  "ecoli_4d_conv_rate": 0.6996,
+  "catpred_closedloop_jobs": 6000,
+  "catpred_closedloop_conv_rate": 0.9485,
+  "aux_ultra_jobs": 20000,
+  "aux_ultra_conv_rate": 0.8021,
+  "scalability_max_nv": 1026,
+  "cobrak_jobs": 486,
+  "cobrak_backend": "cobrak_native_lp",
+  "total_jobs": 52342
+}

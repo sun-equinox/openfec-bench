@@ -1,0 +1,14 @@
+{
+  "synthetic": false,
+  "n_openbigg_km_pairs": 5808,
+  "n_openbigg_kcat_pairs": 3543,
+  "n_eval_km_pairs": 799,
+  "n_eval_kcat_pairs": 771,
+  "outlier_pct": 0.0,
+  "epistemic_err_spearman": 0.1688,
+  "kcat_epistemic_err_spearman": 0.3426,
+  "epistemic_disagree_spearman": NaN,
+  "models_present": [
+    "CatPred"
+  ]
+}

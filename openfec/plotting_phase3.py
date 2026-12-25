@@ -27,6 +27,7 @@ def plot_phase3_cross_species(df_cs: pd.DataFrame, out_path: str | Path) -> None
         for _, r in grp.iterrows():
             ax.annotate(str(r["model_id"]), (r["eff_med"], r["und_med"]), xytext=(5, 4), textcoords="offset points", fontsize=7.5)
         fig.colorbar(sc, ax=ax, label="log10(Active Reactions nv)")
+    ax.margins(x=0.22, y=0.14)
     ax.set_xscale("log")
     ax.set_xlabel("Median Control Effort")
     ax.set_ylabel("Median Key-State Undershoot")

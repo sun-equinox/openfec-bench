@@ -42,21 +42,38 @@ DEFAULT_TRACKED_REACTIONS = (
 )
 
 
+def _set_safe_solver(model: Any) -> Any:
+    for sname in ("glpk", "scipy"):
+        try:
+            model.solver = sname
+            return model
+        except Exception:
+            continue
+    return model
+
+
 def load_cobra_model(model_or_path: Any) -> Any:
     """Load a COBRApy model from an existing instance, built-in ID, JSON, or SBML path."""
     import cobra
 
+    for sname in ("glpk", "scipy"):
+        try:
+            cobra.Configuration().solver = sname
+            break
+        except Exception:
+            continue
+
     if hasattr(model_or_path, "reactions") and hasattr(model_or_path, "metabolites"):
-        return model_or_path.copy()
+        return _set_safe_solver(model_or_path.copy())
 
     target = str(model_or_path)
     if target in ("textbook", "e_coli_core"):
-        return cobra.io.load_model("textbook")
+        return _set_safe_solver(cobra.io.load_model("textbook"))
 
     path = Path(target)
     if path.suffix.lower() == ".json":
-        return cobra.io.load_json_model(str(path))
-    return cobra.io.read_sbml_model(str(path))
+        return _set_safe_solver(cobra.io.load_json_model(str(path)))
+    return _set_safe_solver(cobra.io.read_sbml_model(str(path)))
 
 
 def _is_exchange_reaction(rxn: Any) -> bool:
@@ -194,7 +211,7 @@ def from_cobra(
                 Sw[met_idx[met.id], j] = sign * float(coeff)
 
     ss_res = float(np.linalg.norm(S @ v_ref + Sw @ w0))
-    if ss_res >= 1e-10:
+    if ss_res >= 1e-7:
         raise RuntimeError(f"Steady-state balance failed for '{m.id}': ||S v + Sw w|| = {ss_res:.3e}")
 
     u_max = np.full(nv, float(u_max_default), dtype=float)

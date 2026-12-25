@@ -1,0 +1,13 @@
+label,model_id,rich_mode,method,nx,nv,nu,nz_qp,n_steps,total_sec,avg_step_ms,peak_ram_mb,ss_residual,converged
+e_coli_core,e_coli_core,False,van_loan,32,40,40,552,12,0.145,12.12,2.2,1.5713849530337613e-14,True
+e_coli_core,e_coli_core,False,implicit_euler,32,40,40,552,12,0.1,8.33,0.99,1.5713849530337613e-14,True
+iAB_RBC_283,iAB_RBC_283,False,van_loan,41,55,55,726,12,0.166,13.87,2.78,2.430332731352896e-15,True
+iAB_RBC_283,iAB_RBC_283,False,implicit_euler,41,55,55,726,12,0.099,8.26,1.07,2.430332731352896e-15,True
+iIT341,iIT341,False,van_loan,280,289,289,4525,12,18.217,1518.11,119.5,2.8811484247978233e-14,True
+iIT341,iIT341,False,implicit_euler,280,289,289,4525,12,0.843,70.27,11.01,2.8811484247978233e-14,True
+iSB619,iSB619,False,van_loan,275,284,284,4445,12,13.618,1134.8,116.06,7.885965974807026e-12,False
+iSB619,iSB619,False,implicit_euler,275,284,284,4445,12,2.53,210.86,12.47,7.885965974807026e-12,False
+iYO844,iYO844,False,implicit_euler,309,321,321,5004,12,0.661,55.1,12.14,1.1856640273249032e-11,True
+iMM904_rich,iMM904,True,implicit_euler,290,485,485,3485,6,0.166,27.67,8.31,5.937665039974724e-14,True
+iML1515_rich,iML1515,True,implicit_euler,479,750,750,5603,6,0.327,54.56,18.99,8.134663044384023e-13,True
+iJN1463_rich,iJN1463,True,implicit_euler,730,1026,1026,8188,6,0.698,116.27,38.17,2.82519158860674e-12,True

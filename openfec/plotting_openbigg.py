@@ -83,13 +83,19 @@ def plot_disagreement_atlas(
     *,
     is_synthetic: bool = False,
 ) -> None:
-    """2-panel figure: cross-model disagreement by species + top uncertain pathways."""
+    """2-panel figure: cross-model disagreement (or single-model epistemic unc.) by species & pathway."""
     fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.9))
+    has_multi = df_consensus_km["cross_model_std"].dropna().gt(0).any()
+    metric_col = "cross_model_std" if has_multi else "sd_epistemic"
+    metric_label = "Cross-Model Std (log10 Km)" if has_multi else "CatPred Epistemic Std (log10 Km)"
+    title_a = "A. Multi-Model Disagreement Across Species" if has_multi else "A. Epistemic Uncertainty Across Species"
+    title_b = "B. Top Disagreement Pathways (n >= 5 pairs)" if has_multi else "B. Top Epistemic Uncertainty Pathways (n >= 5)"
+    sup_kind = "Cross-Model Disagreement Atlas" if has_multi else "Epistemic Uncertainty Atlas (CatPred)"
 
-    # Panel A: Cross-model std by species
+    # Panel A: Uncertainty/Disagreement by species
     ax = axes[0]
     species_order = sorted(df_consensus_km["species_key"].dropna().unique())
-    data = [df_consensus_km.loc[df_consensus_km["species_key"] == sp, "cross_model_std"].dropna().to_numpy() for sp in species_order]
+    data = [df_consensus_km.loc[df_consensus_km["species_key"] == sp, metric_col].dropna().to_numpy() for sp in species_order]
     if any(len(d) > 0 for d in data):
         parts = ax.violinplot(data, showmedians=True, showextrema=False)
         for body in parts["bodies"]:
@@ -97,29 +103,29 @@ def plot_disagreement_atlas(
             body.set_alpha(0.45)
         ax.set_xticks(range(1, len(species_order) + 1))
         ax.set_xticklabels([s.replace("_", "\n") for s in species_order], fontsize=8.5)
-    ax.axhline(0.75, color="#d7191c", ls="--", lw=1.2, label="High disagreement (0.75 log10)")
-    ax.set_ylabel("Cross-Model Std (log10 Km)")
-    ax.set_title("A. Multi-Model Disagreement Across Species")
+    ax.axhline(0.75, color="#d7191c", ls="--", lw=1.2, label="High uncertainty (0.75 log10)")
+    ax.set_ylabel(metric_label)
+    ax.set_title(title_a)
     ax.grid(axis="y", alpha=0.25)
     ax.legend(fontsize=8.0, frameon=True)
 
-    # Panel B: Top 12 highest-disagreement metabolic subsystems
+    # Panel B: Top 12 highest-uncertainty metabolic subsystems
     ax = axes[1]
     sub = df_consensus_km.copy()
     sub["subsystem"] = sub["subsystem"].fillna("unknown").astype(str).str.slice(0, 34)
-    grp = sub.groupby("subsystem")["cross_model_std"].agg(["count", "median"]).reset_index()
+    grp = sub.groupby("subsystem")[metric_col].agg(["count", "median"]).reset_index()
     grp = grp[grp["count"] >= 5].sort_values("median", ascending=True).tail(12)
     if not grp.empty:
         y = np.arange(len(grp))
         ax.barh(y, grp["median"], color="#e66101", alpha=0.8)
         ax.set_yticks(y)
         ax.set_yticklabels(grp["subsystem"].tolist(), fontsize=7.8)
-    ax.set_xlabel("Median Cross-Model Std (log10 Km)")
-    ax.set_title("B. Top Disagreement Pathways (n >= 5 pairs)")
+    ax.set_xlabel(f"Median {metric_label}")
+    ax.set_title(title_b)
     ax.grid(axis="x", alpha=0.25)
 
     tag = " [SYNTHETIC DRY-RUN]" if is_synthetic else ""
-    fig.suptitle(f"OpenBiGG-Kinetics: Cross-Model Disagreement Atlas{tag}", fontsize=12.0)
+    fig.suptitle(f"OpenBiGG-Kinetics: {sup_kind}{tag}", fontsize=12.0)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     fig.savefig(out_path, dpi=160)
     plt.close(fig)
