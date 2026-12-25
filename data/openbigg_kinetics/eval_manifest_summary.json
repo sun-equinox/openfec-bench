@@ -1,0 +1,42 @@
+{
+  "repo_csvs_discovered": 31,
+  "sample_repo_paths": [
+    "datasets/processed/kcat_max_wt_singleSeqs_wpdbs.csv",
+    "datasets/processed/ki_mean_wt_singleSeqs_wpdbs.csv",
+    "datasets/processed/km_mean_wt_singleSeqs_wpdbs.csv",
+    "datasets/splits/kcat-random_test.csv",
+    "datasets/splits/kcat-random_train.csv",
+    "datasets/splits/kcat-random_trainval.csv",
+    "datasets/splits/kcat-random_trainvaltest.csv",
+    "datasets/splits/kcat-random_val.csv",
+    "datasets/splits/kcat-seq_test_sequence_20cluster.csv",
+    "datasets/splits/kcat-seq_test_sequence_40cluster.csv",
+    "datasets/splits/kcat-seq_test_sequence_60cluster.csv",
+    "datasets/splits/kcat-seq_test_sequence_80cluster.csv",
+    "datasets/splits/kcat-seq_test_sequence_99cluster.csv",
+    "datasets/splits/ki-random_test.csv",
+    "datasets/splits/ki-random_train.csv"
+  ],
+  "eval_km_rows": 800,
+  "eval_km_bins": {
+    "in_dist_test": 160,
+    "seq<=40%": 160,
+    "seq<=60%": 160,
+    "seq<=80%": 160,
+    "seq<=99%": 160
+  },
+  "eval_kcat_rows": 898,
+  "eval_kcat_bins": {
+    "in_dist_test": 160,
+    "seq<=60%": 160,
+    "seq<=99%": 160,
+    "seq<=80%": 160,
+    "seq<=40%": 157,
+    "seq<=20%": 101
+  },
+  "leakage_audit": {
+    "total_openbigg_proteins": 1746,
+    "exact_seq_in_eval_or_train_cache": 789,
+    "novel_protein_fraction": 0.5481
+  }
+}

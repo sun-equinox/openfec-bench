@@ -26,4 +26,6 @@ results/raw/
 results/phase1_smoke/
 results/phase2_smoke/
 results/track2_dryrun/
+results/openbigg_dryrun/
+data/cache/
 *.tmp

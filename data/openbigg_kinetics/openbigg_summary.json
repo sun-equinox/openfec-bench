@@ -1,0 +1,42 @@
+{
+  "total_km_rows": 5808,
+  "total_kcat_rows": 3543,
+  "total_unique_proteins": 1746,
+  "per_species": {
+    "ecoli_iML1515": {
+      "source_file": "iML1515.json",
+      "total_model_rxns": 2712,
+      "kept_enzymatic_rxns": 1401,
+      "unique_uniprot": 847,
+      "km_rows": 2627,
+      "kcat_rows": 1753,
+      "skipped_no_mapped_gene_or_seq_len": 5,
+      "metabolite_smiles_misses": 127,
+      "elapsed_sec": 1.6
+    },
+    "yeast_Yeast9": {
+      "source_file": "yeast-GEM.xml",
+      "total_model_rxns": 4105,
+      "kept_enzymatic_rxns": 839,
+      "unique_uniprot": 573,
+      "km_rows": 1830,
+      "kcat_rows": 1066,
+      "skipped_no_mapped_gene_or_seq_len": 34,
+      "metabolite_smiles_misses": 41,
+      "elapsed_sec": 3.4
+    },
+    "human_RECON1_core": {
+      "source_file": "RECON1.json",
+      "total_model_rxns": 3741,
+      "kept_enzymatic_rxns": 515,
+      "unique_uniprot": 326,
+      "km_rows": 1351,
+      "kcat_rows": 724,
+      "skipped_no_mapped_gene_or_seq_len": 16,
+      "metabolite_smiles_misses": 2,
+      "elapsed_sec": 1.7
+    }
+  },
+  "km_csv_mb": 4.1,
+  "kcat_csv_mb": 2.64
+}
