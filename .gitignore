@@ -1,8 +1,9 @@
 # Local reference materials (do not publish watermarked PDFs or private notes)
 refs/
 
-# Local workspace handoff notes (private environment/billing metadata)
+# Local workspace handoff & worklog notes (private environment/billing metadata)
 HANDOFF.md
+WORKLOG.md
 
 # Python artifacts
 __pycache__/
