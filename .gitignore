@@ -4,6 +4,7 @@ refs/
 # Local workspace handoff & worklog notes (private environment/billing metadata)
 HANDOFF.md
 WORKLOG.md
+docs/RESEARCH_REPORT_v0.1.md
 
 # Python artifacts
 __pycache__/
@@ -31,4 +32,5 @@ results/openbigg_dryrun/
 results/phase3_smoke/
 results/phase3_stage1b_smoke/
 data/cache/
+hf_release/
 *.tmp
