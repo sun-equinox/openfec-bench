@@ -1,0 +1,14 @@
+{
+  "mode": "fiveway",
+  "synthetic": false,
+  "n_applied_pairs": {
+    "ich360_exp_ref": 22,
+    "ich360_exp_all": 35,
+    "catpred_mean": 35,
+    "gotenzymes2": 31
+  },
+  "converged_rate": 1.0,
+  "total_jobs": 350,
+  "elapsed_sec": 423.14,
+  "figure": "results/track2_stage2/track2_fiveway_pareto.png"
+}

@@ -309,6 +309,10 @@ class FECMPCController:
         return du, False, slack_max
 
 
+class _IntegrationAbort(Exception):
+    """Internal abort raised when Radau fallback hits blowup or evaluation cap."""
+
+
 def _rk4_step(system: FECSystem, t: float, x: np.ndarray, u: np.ndarray, dt: float) -> np.ndarray:
     """Two-substep RK4 over [t, t + dt]."""
     h = 0.5 * dt
@@ -380,14 +384,33 @@ def simulate_fec(
 
         x_cand = _rk4_step(system, t, x_now, u_now, dt)
         if np.any(~np.isfinite(x_cand)) or np.any(x_cand <= 0):
-            sol = solve_ivp(
-                lambda tau, y: system.rhs(tau, y, u_now),
-                (t, t + dt),
-                x_now,
-                method="Radau",
-                rtol=1e-6,
-                atol=1e-8,
-            )
+            n_evals = 0
+            max_evals = max(4000, 20 * system.nx)
+
+            def _guarded_rhs(tau: float, y: np.ndarray) -> np.ndarray:
+                nonlocal n_evals
+                n_evals += 1
+                if (
+                    n_evals > max_evals
+                    or np.any(~np.isfinite(y))
+                    or np.any(y <= 1e-12)
+                    or np.any(y > 1e6)
+                ):
+                    raise _IntegrationAbort()
+                return system.rhs(tau, y, u_now)
+
+            try:
+                sol = solve_ivp(
+                    _guarded_rhs,
+                    (t, t + dt),
+                    x_now,
+                    method="Radau",
+                    rtol=1e-6,
+                    atol=1e-8,
+                )
+            except _IntegrationAbort:
+                converged = False
+                break
             if not sol.success or np.any(~np.isfinite(sol.y[:, -1])) or np.any(sol.y[:, -1] <= 0):
                 converged = False
                 break

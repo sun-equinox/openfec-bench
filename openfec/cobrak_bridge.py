@@ -34,6 +34,7 @@ from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_KINETICS_CSV = ROOT / "results" / "track2" / "ecoli_core_catpred_kinetics.csv"
+ICH360_VA_JSON = ROOT / "data" / "external" / "ich360_variability_dict.json"
 
 _ICH360_BUFFERED = frozenset(
     set(DEFAULT_BUFFERED_METABOLITES)
@@ -189,6 +190,7 @@ def _run_native_cobrak_lp_and_nlp(
     ackr_fw: str,
     ackr_bw: str | None,
     e_pool_g_gdw: float,
+    variability_dict: dict[str, tuple[float, float]] | None = None,
 ) -> dict[str, Any] | None:
     """Run native COBRA-k enzyme LP and true nonlinear NLP (with_kappa=True, with_gamma if dG0)."""
     from cobrak.lps import perform_lp_optimization
@@ -222,26 +224,55 @@ def _run_native_cobrak_lp_and_nlp(
     best_sol = lp_opt
 
     if np.isfinite(lp_bio) and lp_bio > 1e-6 and has_native_ipopt():
+        from cobrak.dataclasses import Solver
         from cobrak.nlps import perform_nlp_irreversible_optimization_with_active_reacs_only
-        from cobrak.standard_solvers import IPOPT
+
+        # Tuned COBRA-k options (matching IPOPT_MA57) for open-source MUMPS 5.8.2
+        ipopt_solver = Solver(
+            name="ipopt",
+            solver_options={
+                "max_iter": 4000,
+                "halt_on_ampl_error": "yes",
+                "mu_strategy": "adaptive",
+                "corrector_type": "primal-dual",
+                "nlp_scaling_method": "none",
+                "tol": 1e-6,
+                "acceptable_tol": 1e-5,
+                "acceptable_constr_viol_tol": 1e-4,
+                "print_level": 0,
+            },
+        )
 
         has_dg0 = any(getattr(r, "dG0", None) is not None for r in ck_model.reactions.values())
         gamma_attempts = (True, False) if has_dg0 else (False,)
-        base_v_dict: dict[str, tuple[float, float]] = {
-            r_id: (0.0, max(1.0, abs(float(val)) * 2.0))
-            for r_id, val in lp_opt.items()
-            if r_id in ck_model.reactions
-        }
-        for m_id, met in ck_model.metabolites.items():
-            lo = getattr(met, "log_min_conc", None)
-            hi = getattr(met, "log_max_conc", None)
-            if lo is not None and hi is not None:
-                base_v_dict[f"x_{m_id}"] = (float(lo), float(hi))
+        if variability_dict is not None:
+            base_v_dict: dict[str, tuple[float, float]] = {
+                k: (float(v[0]), float(v[1])) for k, v in variability_dict.items()
+            }
+            for r_id, rxn in ck_model.reactions.items():
+                if r_id in base_v_dict:
+                    lo, hi = base_v_dict[r_id]
+                    r_min = float(getattr(rxn, "min_flux", 0.0) or 0.0)
+                    r_max = float(getattr(rxn, "max_flux", hi) or hi)
+                    if r_min < lo or r_max > hi:
+                        base_v_dict[r_id] = (min(lo, r_min), max(hi, r_max))
+        else:
+            base_v_dict = {
+                r_id: (0.0, max(1.0, abs(float(val)) * 2.0))
+                for r_id, val in lp_opt.items()
+                if r_id in ck_model.reactions
+            }
+            for m_id, met in ck_model.metabolites.items():
+                lo = getattr(met, "log_min_conc", None)
+                hi = getattr(met, "log_max_conc", None)
+                if lo is not None and hi is not None:
+                    base_v_dict[f"x_{m_id}"] = (float(lo), float(hi))
+                else:
+                    base_v_dict[f"x_{m_id}"] = (-13.8, -2.3)
 
         nlp_status = "failed"
         for use_gamma in gamma_attempts:
             seed_opt = lp_opt
-            v_dict = dict(base_v_dict)
             if use_gamma and used_lp_solver is not None:
                 try:
                     t_opt = perform_lp_optimization(
@@ -256,29 +287,16 @@ def _run_native_cobrak_lp_and_nlp(
                         seed_opt = t_opt
                 except Exception:
                     pass
-                try:
-                    from cobrak.lps import perform_lp_variability_analysis
-
-                    va = perform_lp_variability_analysis(
-                        cobrak_model=ck_model,
-                        with_enzyme_constraints=True,
-                        with_thermodynamic_constraints=True,
-                        solver=used_lp_solver,
-                    )
-                    if va:
-                        v_dict = va
-                except Exception:
-                    pass
             try:
                 nlp_opt = perform_nlp_irreversible_optimization_with_active_reacs_only(
                     cobrak_model=ck_model,
                     objective_target=objective_id,
                     objective_sense=+1,
                     optimization_dict=seed_opt,
-                    variability_dict=v_dict,
+                    variability_dict=base_v_dict,
                     with_kappa=True,
                     with_gamma=use_gamma,
-                    solver=IPOPT,
+                    solver=ipopt_solver,
                 )
                 val = float(nlp_opt.get(objective_id, float("nan"))) if nlp_opt else float("nan")
                 if nlp_opt and nlp_opt.get("all_ok", True) and np.isfinite(val) and val > 1e-6:
@@ -504,6 +522,11 @@ def _load_ich360_bundle(
                 d_kms[str(r["substrate_id"])] = float(r["km_mM"])
         kms_dir[(base_id, d_tag)] = d_kms
 
+    variability_dict: dict[str, tuple[float, float]] | None = None
+    if ICH360_VA_JSON.exists():
+        va_raw = json.loads(ICH360_VA_JSON.read_text(encoding="utf-8"))
+        variability_dict = {k: (float(v[0]), float(v[1])) for k, v in va_raw.items()}
+
     bundle = {
         "base_model": base_model,
         "cobrak_json": ck_path,
@@ -511,6 +534,7 @@ def _load_ich360_bundle(
         "conc_map": conc_map,
         "per_rxn_dir": per_rxn_dir,
         "kms_dir": kms_dir,
+        "variability_dict": variability_dict,
     }
     _ICH360_CACHE[cache_key] = bundle
     return bundle
@@ -550,6 +574,7 @@ def _solve_ich360_cobrak_native_or_fallback(
                 ackr_fw="ACKr_fw",
                 ackr_bw="ACKr_bw",
                 e_pool_g_gdw=e_pool,
+                variability_dict=bundle.get("variability_dict"),
             )
             if native_res is not None:
                 return native_res

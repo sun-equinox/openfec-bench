@@ -1,0 +1,15 @@
+{
+  "mode": "full",
+  "workers": 8,
+  "cross_species_dual_jobs": 2240,
+  "cross_species_dual_conv_rate": 0.8313,
+  "sciml_trajectories_dual": 28,
+  "fiveway_closedloop_jobs": 1175,
+  "fiveway_closedloop_conv_rate": 0.9438,
+  "cobrak_jobs": 486,
+  "cobrak_backend": "cobrak_native_lp",
+  "cobrak_ich360_jobs": 126,
+  "cobrak_ich360_backend": "cobrak_native_nlp",
+  "cobrak_ich360_conv_rate": 0.9286,
+  "total_jobs": 4027
+}

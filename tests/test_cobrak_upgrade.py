@@ -93,6 +93,8 @@ class TestCobrakUpgrade(unittest.TestCase):
 
         fake_lps = types.ModuleType("cobrak.lps")
         fake_nlps = types.ModuleType("cobrak.nlps")
+        fake_dc = types.ModuleType("cobrak.dataclasses")
+        fake_dc.Solver = lambda **kw: types.SimpleNamespace(**kw)
         fake_solvers = types.ModuleType("cobrak.standard_solvers")
         fake_solvers.HIGHS = "highs"
         fake_solvers.GLPK = "glpk"
@@ -126,6 +128,7 @@ class TestCobrakUpgrade(unittest.TestCase):
             sys.modules,
             {
                 "cobrak": fake_pkg,
+                "cobrak.dataclasses": fake_dc,
                 "cobrak.lps": fake_lps,
                 "cobrak.nlps": fake_nlps,
                 "cobrak.standard_solvers": fake_solvers,
