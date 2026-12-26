@@ -152,6 +152,89 @@ class TestCobrakUpgrade(unittest.TestCase):
         self.assertAlmostEqual(res["ackr"], 6.2, places=6)
         self.assertAlmostEqual(res["e_pool_frac"], 1.0, places=6)
 
+    def test_variability_dict_clamping_and_nlp_upper_bound_guard(self) -> None:
+        """Verify variability bounds intersect reaction bounds and NLP > LP is rejected."""
+        captured_vdicts: list[dict] = []
+
+        fake_lps = types.ModuleType("cobrak.lps")
+        fake_nlps = types.ModuleType("cobrak.nlps")
+        fake_dc = types.ModuleType("cobrak.dataclasses")
+        fake_dc.Solver = lambda **kw: types.SimpleNamespace(**kw)
+        fake_solvers = types.ModuleType("cobrak.standard_solvers")
+        fake_solvers.HIGHS = "highs"
+        fake_solvers.GLPK = "glpk"
+
+        fake_lps.perform_lp_optimization = lambda **kw: {
+            "all_ok": True,
+            "Biomass_fw": 0.60,
+            "EX_o2_e": 14.0,
+            "ATPM": 10.0,
+        }
+
+        def _fake_nlp(**kw):
+            captured_vdicts.append(dict(kw["variability_dict"]))
+            return {"all_ok": True, "Biomass_fw": 0.55}
+
+        fake_nlps.perform_nlp_irreversible_optimization_with_active_reacs_only = _fake_nlp
+        fake_model = types.SimpleNamespace(
+            reactions={
+                "Biomass_fw": types.SimpleNamespace(dG0=None, min_flux=0.0, max_flux=2.0),
+                "EX_o2_e": types.SimpleNamespace(dG0=None, min_flux=0.0, max_flux=16.0),
+                "ATPM": types.SimpleNamespace(dG0=None, min_flux=10.0, max_flux=10.0),
+            },
+            metabolites={"atp_c": types.SimpleNamespace(log_min_conc=-13.8, log_max_conc=-2.3)},
+        )
+        fake_mods = {
+            "cobrak": types.ModuleType("cobrak"),
+            "cobrak.dataclasses": fake_dc,
+            "cobrak.lps": fake_lps,
+            "cobrak.nlps": fake_nlps,
+            "cobrak.standard_solvers": fake_solvers,
+        }
+
+        with patch.dict(sys.modules, fake_mods), patch(
+            "openfec.cobrak_bridge.has_native_ipopt", return_value=True
+        ):
+            # Case 1: Precomputed variability_dict must be tightened to rxn bounds
+            _run_native_cobrak_lp_and_nlp(
+                fake_model,
+                objective_id="Biomass_fw",
+                ackr_fw="ACKr_fw",
+                ackr_bw=None,
+                e_pool_g_gdw=0.224,
+                variability_dict={"Biomass_fw": (0.0, 2.0), "EX_o2_e": (0.0, 20.0), "ATPM": (6.86, 6.86)},
+            )
+            self.assertEqual(captured_vdicts[-1]["EX_o2_e"], (0.0, 16.0))
+            self.assertEqual(captured_vdicts[-1]["ATPM"], (10.0, 10.0))
+
+            # Case 2: No variability_dict must not widen EX_o2_e above max_flux (2*14=28 -> 16)
+            _run_native_cobrak_lp_and_nlp(
+                fake_model,
+                objective_id="Biomass_fw",
+                ackr_fw="ACKr_fw",
+                ackr_bw=None,
+                e_pool_g_gdw=0.224,
+                variability_dict=None,
+            )
+            self.assertEqual(captured_vdicts[-1]["EX_o2_e"], (0.0, 16.0))
+            self.assertEqual(captured_vdicts[-1]["ATPM"], (10.0, 10.0))
+
+            # Case 3: NLP biomass > LP biomass + 1e-4 must be rejected
+            fake_nlps.perform_nlp_irreversible_optimization_with_active_reacs_only = (
+                lambda **kw: {"all_ok": True, "Biomass_fw": 0.90}
+            )
+            res_bad = _run_native_cobrak_lp_and_nlp(
+                fake_model,
+                objective_id="Biomass_fw",
+                ackr_fw="ACKr_fw",
+                ackr_bw=None,
+                e_pool_g_gdw=0.224,
+                variability_dict=None,
+            )
+            self.assertEqual(res_bad["backend"], "cobrak_native_lp")
+            self.assertEqual(res_bad["nlp_status"], "bound_violation_rejected")
+            self.assertAlmostEqual(res_bad["biomass"], 0.60, places=6)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -253,15 +253,24 @@ def _run_native_cobrak_lp_and_nlp(
                 if r_id in base_v_dict:
                     lo, hi = base_v_dict[r_id]
                     r_min = float(getattr(rxn, "min_flux", 0.0) or 0.0)
-                    r_max = float(getattr(rxn, "max_flux", hi) or hi)
-                    if r_min < lo or r_max > hi:
-                        base_v_dict[r_id] = (min(lo, r_min), max(hi, r_max))
+                    r_max_raw = getattr(rxn, "max_flux", None)
+                    r_max = float(r_max_raw) if r_max_raw is not None else hi
+                    new_lo = max(lo, r_min)
+                    new_hi = min(hi, r_max)
+                    if new_lo > new_hi:
+                        new_lo, new_hi = r_min, max(r_min, r_max)
+                    base_v_dict[r_id] = (new_lo, new_hi)
         else:
-            base_v_dict = {
-                r_id: (0.0, max(1.0, abs(float(val)) * 2.0))
-                for r_id, val in lp_opt.items()
-                if r_id in ck_model.reactions
-            }
+            base_v_dict = {}
+            for r_id, val in lp_opt.items():
+                if r_id not in ck_model.reactions:
+                    continue
+                rxn = ck_model.reactions[r_id]
+                r_min = float(getattr(rxn, "min_flux", 0.0) or 0.0)
+                r_max_raw = getattr(rxn, "max_flux", None)
+                r_max = float(r_max_raw) if r_max_raw is not None else max(1.0, abs(float(val)) * 2.0)
+                hi = min(r_max, max(r_min, abs(float(val)) * 2.0, 1.0)) if r_max >= r_min else r_max
+                base_v_dict[r_id] = (r_min, max(r_min, hi))
             for m_id, met in ck_model.metabolites.items():
                 lo = getattr(met, "log_min_conc", None)
                 hi = getattr(met, "log_max_conc", None)
@@ -300,6 +309,9 @@ def _run_native_cobrak_lp_and_nlp(
                 )
                 val = float(nlp_opt.get(objective_id, float("nan"))) if nlp_opt else float("nan")
                 if nlp_opt and nlp_opt.get("all_ok", True) and np.isfinite(val) and val > 1e-6:
+                    if val > lp_bio + 1e-4:
+                        nlp_status = "bound_violation_rejected"
+                        continue
                     nlp_bio = val
                     nlp_status = "optimal_kappa_gamma" if use_gamma else "optimal_kappa"
                     backend_tag = "cobrak_native_nlp"
