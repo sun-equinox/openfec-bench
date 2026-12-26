@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PHASE3_DIR = ROOT / "results" / "phase3"
 TRACK2_DIR = ROOT / "results" / "track2"
 CARD_SRC = PHASE3_DIR / "dataset_card_OpenFEC_Bench.md"
+LICENSE_SRC = ROOT / "LICENSE"
 OUT_ROOT = ROOT / "hf_release" / "OpenFEC-Bench"
 
 DATA_FILES = [
@@ -72,7 +73,7 @@ def _csv_rows(path: Path) -> int | None:
 
 
 def main() -> None:
-    missing = [p for p in [CARD_SRC, *DATA_FILES, *FIGURE_FILES] if not p.is_file()]
+    missing = [p for p in [CARD_SRC, LICENSE_SRC, *DATA_FILES, *FIGURE_FILES] if not p.is_file()]
     if missing:
         raise FileNotFoundError(
             "Missing required release files:\n" + "\n".join(str(p) for p in missing)
@@ -84,6 +85,7 @@ def main() -> None:
     fig_out.mkdir(parents=True, exist_ok=True)
 
     shutil.copy2(CARD_SRC, OUT_ROOT / "README.md")
+    shutil.copy2(LICENSE_SRC, OUT_ROOT / "LICENSE")
 
     entries = []
     for src in DATA_FILES:

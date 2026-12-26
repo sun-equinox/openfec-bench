@@ -1,5 +1,7 @@
 ---
-license: mit
+license: other
+license_name: all-rights-reserved-academic-eval
+license_link: LICENSE
 task_categories:
 - time-series-forecasting
 - tabular-regression
@@ -106,3 +108,9 @@ Key upstream foundations:
 - Boorla, V. S., & Maranas, C. D. (2025). *CatPred*. Nature Communications.
 - Li Lab / Tsinghua (2026). *GotEnzymes2*. Nucleic Acids Research.
 - Park, J. O., et al. (2016) & Bennett, B. D., et al. (2009) metabolite concentrations; Ishii et al. (2007), Yao et al. (2011), and Millard et al. (2021) wet-lab validation anchors.
+
+---
+
+## License
+
+**All Rights Reserved** — Non-Commercial Academic Viewing & Evaluation Only (see [`LICENSE`](LICENSE)). This first release (`v0.1.0-alpha`) does not grant commercial, redistribution, or derivative rights without prior written permission; a more permissive license may be adopted in future releases. Third-party upstream datasets and models remain governed by their own respective licenses.

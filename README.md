@@ -129,4 +129,4 @@ tests/           46 unit tests covering adapter, COBRA-k bridge, external data, 
 
 ## License
 
-MIT License. See individual upstream repositories (`FEC-ACC-202303`, `COBRA-k`, `CatPred`, `GotEnzymes2`, BiGG Models) for their respective dataset and model licenses.
+**All Rights Reserved** — Non-Commercial Academic Viewing & Evaluation Only (see [LICENSE](LICENSE)). This first release (`v0.1.0-alpha`) does not grant commercial, redistribution, or derivative rights without prior written permission; a more permissive license may be adopted in future releases. See individual upstream repositories (`FEC-ACC-202303`, `COBRA-k`, `CatPred`, `GotEnzymes2`, BiGG Models) for their respective dataset and model licenses.

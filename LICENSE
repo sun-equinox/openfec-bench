@@ -1,0 +1,44 @@
+All Rights Reserved — Non-Commercial Academic Viewing & Evaluation Only
+
+Copyright (c) 2026 sun-equinox / OpenFEC-Bench Authors.
+
+1. Scope of This Version (`v0.1.0-alpha`)
+This repository and its original code, benchmark scripts, figures, documentation,
+and generated datasets are provided as a first release (`v0.1.0-alpha`) that is
+still under active development and ongoing validation.
+
+2. Permitted Uses
+Permission is granted solely to view this repository and run local copies for
+personal, non-commercial academic evaluation, peer review, and reproducibility
+verification.
+
+3. Restricted Uses
+Without prior written permission from the copyright holder, you may NOT:
+  - use any original part of this repository or its generated datasets for
+    commercial purposes;
+  - redistribute, republish, mirror, or sublicense this repository or its
+    generated datasets (in whole or in part);
+  - modify, adapt, or distribute derivative works based on this repository or its
+    generated datasets;
+  - use this repository or its generated datasets to train, fine-tune, or
+    evaluate commercial models or commercial services.
+
+4. Future Licensing
+This restrictive license applies provisionally to `v0.1.0-alpha`. A more
+permissive open-source or Creative Commons license may be granted in future
+releases at the copyright holder's sole discretion.
+
+5. Third-Party Upstream Materials
+Nothing in this license grants or restricts rights in third-party upstream models,
+libraries, or datasets referenced or used by this project (including but not
+limited to `FEC-ACC-202303`, `COBRA-k`, `CatPred`, `GotEnzymes2`, BiGG Models,
+`iCH360`, Park et al. 2016, Bennett et al. 2009, Ishii et al. 2007, Yao et al.
+2011, and Millard et al. 2021). Those materials remain governed exclusively by
+their respective upstream licenses and terms of use.
+
+6. No Warranty
+THIS SOFTWARE AND ASSOCIATED DATA ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES,
+OR OTHER LIABILITY ARISING FROM THE USE OF THIS REPOSITORY.
