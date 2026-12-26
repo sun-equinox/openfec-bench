@@ -122,3 +122,136 @@ def plot_track2_threeway(
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     fig.savefig(out_path, dpi=160)
     plt.close(fig)
+
+
+def plot_track2_fiveway(
+    df_metrics: pd.DataFrame,
+    df_mc: pd.DataFrame | None,
+    df_elast_comp: pd.DataFrame,
+    traj_bundle: dict[str, dict[str, Any]],
+    out_path: str | Path,
+    *,
+    is_synthetic: bool = False,
+) -> None:
+    """Render 3-panel 5-way downstream kinetics closed-loop comparison figure.
+
+    Compares Ideal (HA=1) vs Phase 2 MC band vs iCH360 Exp (ref/all) vs
+    CatPred (mean +/- UQ) vs GotEnzymes2 on e_coli_core.
+    """
+    fig, axes = plt.subplots(1, 3, figsize=(16.2, 5.2))
+
+    # --- Panel A: Five-Way Pareto ---
+    ax = axes[0]
+    if df_mc is not None and not df_mc.empty:
+        mc_ok = df_mc[df_mc["converged"] == True]
+        mc_ens = mc_ok[mc_ok["is_baseline"] == False]
+        if not mc_ens.empty:
+            grp = mc_ens.groupby("R_scale")
+            st = pd.DataFrame(
+                {
+                    "x": grp["control_effort"].median(),
+                    "y50": grp["atp_undershoot"].median(),
+                    "y25": grp["atp_undershoot"].quantile(0.25),
+                    "y75": grp["atp_undershoot"].quantile(0.75),
+                    "y05": grp["atp_undershoot"].quantile(0.05),
+                    "y95": grp["atp_undershoot"].quantile(0.95),
+                }
+            ).sort_values("x")
+            ax.fill_between(st["x"], st["y05"], st["y95"], color="#2b83ba", alpha=0.14, label="Phase 2 MC 5-95%")
+            ax.fill_between(st["x"], st["y25"], st["y75"], color="#2b83ba", alpha=0.28, label="Phase 2 MC IQR")
+            ax.plot(st["x"], st["y50"], color="#0b4f8a", lw=1.6, alpha=0.85, label="Phase 2 MC Median")
+
+    ok = df_metrics[df_metrics["converged"] == True]
+    regime_col = "regime" if "regime" in ok.columns else "kinetics_source"
+    unc = ok[ok[regime_col] == "catpred_uq"]
+    if not unc.empty:
+        grp = unc.groupby("R_scale")
+        su = pd.DataFrame(
+            {
+                "x": grp["control_effort"].median(),
+                "y10": grp["atp_undershoot"].quantile(0.10),
+                "y90": grp["atp_undershoot"].quantile(0.90),
+            }
+        ).sort_values("x")
+        ax.fill_between(su["x"], su["y10"], su["y90"], color="#fdae61", alpha=0.35, label="CatPred 10-90% UQ")
+
+    style_map = [
+        ("ideal_ha1", "Ideal (HA=1)", "#d7191c", "s", "--"),
+        ("ich360_exp_ref", "iCH360 Exp (ref)", "#1b9e77", "P", "-"),
+        ("ich360_exp_all", "iCH360 Exp (all)", "#66a61e", "v", ":"),
+        ("catpred_mean", "CatPred Mean", "#b2182b", "^", "-"),
+        ("gotenzymes2", "GotEnzymes2", "#7570b3", "D", "-."),
+    ]
+    for reg, lbl, col, mk, ls in style_map:
+        g = ok[ok[regime_col] == reg].sort_values("control_effort")
+        if not g.empty:
+            ax.plot(g["control_effort"], g["atp_undershoot"], color=col, marker=mk, ms=4.5, ls=ls, lw=1.9, label=lbl)
+
+    ax.set_xscale("log")
+    ax.set_xticks([0.2, 0.3, 0.5, 1.0, 2.0])
+    ax.set_xticklabels(["0.2", "0.3", "0.5", "1.0", "2.0"])
+    ax.xaxis.set_minor_formatter(plt.NullFormatter())
+    ax.set_xlabel("Control Effort")
+    ax.set_ylabel("ATP Undershoot (1 - ATP_min)")
+    ax.set_title("A. Five-Way Pareto (O2<=12, ATPM+80%)")
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=6.8, frameon=True, loc="best", ncol=1)
+
+    # --- Panel B: Cross-Source MM Elasticity Comparison ---
+    ax = axes[1]
+    if df_elast_comp is not None and not df_elast_comp.empty and {"reaction_id", "substrate_id", "source", "eps_mm"}.issubset(df_elast_comp.columns):
+        focus = ["PFK", "PYK", "GAPD", "PGK", "PGI", "ENO", "FBA", "PDH", "CS", "ACKr", "PTAr", "G6PDH2r", "ICDHyr", "MDH"]
+        sub_df = df_elast_comp[df_elast_comp["reaction_id"].isin(focus)].copy()
+        if sub_df.empty:
+            sub_df = df_elast_comp.copy()
+        sub_df["label"] = sub_df["reaction_id"].astype(str) + " (" + sub_df["substrate_id"].astype(str) + ")"
+        order = sub_df.groupby("label")["eps_mm"].mean().sort_values().tail(14).index.tolist()
+        sub_df = sub_df[sub_df["label"].isin(order)]
+        y_map = {lbl: idx for idx, lbl in enumerate(order)}
+        src_styles = [
+            ("ich360_exp_ref", "iCH360 Exp (ref)", "#1b9e77", "P", -0.18),
+            ("catpred_mean", "CatPred Mean", "#b2182b", "^", 0.0),
+            ("gotenzymes2", "GotEnzymes2", "#7570b3", "D", 0.18),
+        ]
+        for src, lbl, col, mk, dy in src_styles:
+            gs = sub_df[sub_df["source"] == src]
+            if not gs.empty:
+                ys = [y_map[k] + dy for k in gs["label"]]
+                ax.scatter(gs["eps_mm"].to_numpy(dtype=float), ys, color=col, marker=mk, s=36, label=lbl, zorder=3)
+        ax.set_yticks(list(range(len(order))))
+        ax.set_yticklabels(order, fontsize=7.4)
+        ax.set_xlim(-0.03, 1.05)
+        ax.legend(fontsize=7.2, frameon=True, loc="lower right")
+    ax.set_xlabel("MM Elasticity 1 / (1 + [S] / Km)")
+    ax.set_title("B. Enzyme Saturation Across Kinetics Sources")
+    ax.grid(axis="x", alpha=0.25)
+
+    # --- Panel C: Representative ATP Trajectories ---
+    ax = axes[2]
+    t_colors = {
+        "Ideal (HA=1)": ("#d7191c", "--"),
+        "iCH360 Exp (ref)": ("#1b9e77", "-"),
+        "iCH360 Exp (all)": ("#66a61e", ":"),
+        "CatPred Mean": ("#b2182b", "-"),
+        "GotEnzymes2": ("#7570b3", "-."),
+    }
+    for lbl, tr in traj_bundle.items():
+        col, ls = t_colors.get(lbl, ("#333333", "-"))
+        ax.plot(tr["t"], tr["atp"], color=col, ls=ls, lw=1.9, label=lbl)
+    ax.axhline(0.6, color="#666666", ls=":", lw=1.2, label="ATP_min floor (0.6)")
+    ax.axvline(0.0, color="#999999", ls=":", lw=1.0)
+    ax.set_xlim(-0.2, 1.0)
+    ax.set_xlabel("Time (a.u.)")
+    ax.set_ylabel("ATP (atp_c, norm.)")
+    ax.set_title("C. Closed-Loop ATP Trajectory (R~11.6)")
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=7.0, frameon=True, loc="best")
+
+    tag = " [SYNTHETIC DRY-RUN]" if is_synthetic else ""
+    fig.suptitle(
+        f"Five-Way Downstream Kinetics Comparison: Ideal vs MC vs iCH360 Exp vs CatPred vs GotEnzymes2{tag}",
+        fontsize=11.5,
+    )
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(out_path, dpi=200)
+    plt.close(fig)

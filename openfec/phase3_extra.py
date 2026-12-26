@@ -13,6 +13,13 @@ import pandas as pd
 
 from .cobra_adapter import build_ecoli_core_overflow, load_cobra_model
 from .core import simulate_fec
+from .external_data import (
+    load_curated_concentrations,
+    load_domain_median_concentration,
+    load_gotenzymes2_kinetics as _ext_load_gotenzymes2_kinetics,
+    load_ich360_kinetics as _ext_load_ich360_kinetics,
+    lookup_concentration,
+)
 from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 from .multispecies import build_species_fec_system, load_bigg_model
 from .systems import build_microbial_crossfeeding, build_mito_energy_coupling
@@ -117,8 +124,21 @@ def run_ecoli_4d_job(job: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _organism_for_species_key(species_key: str) -> str:
+    sk = species_key.lower()
+    if "yeast" in sk or "imm904" in sk:
+        return "yeast"
+    if "human" in sk or "rbc" in sk or "mammalian" in sk:
+        return "mammalian"
+    return "ecoli"
+
+
 def load_real_step2_kinetics_table(species_key: str) -> list[dict[str, Any]]:
-    """Join real Step 2 CatPred predictions onto OpenBiGG input metadata for apply_kinetic_table."""
+    """Join real Step 2 CatPred predictions onto OpenBiGG input metadata for apply_kinetic_table.
+
+    Uses curated intracellular metabolite concentrations (Bennett 2009 + Park 2016)
+    via ``load_curated_concentrations`` + ``lookup_concentration``.
+    """
     km_in = ROOT / "data" / "openbigg_kinetics" / "openbigg_km_input.csv"
     km_pr = ROOT / "results" / "openbigg_kinetics" / "raw_preds" / "preds_catpred_openbigg_km.csv"
     if not (km_in.exists() and km_pr.exists()):
@@ -128,18 +148,135 @@ def load_real_step2_kinetics_table(species_key: str) -> list[dict[str, Any]]:
     df = df_in[df_in["species_key"] == species_key].merge(df_pr, on="pair_id", how="inner")
     if "is_primary" in df.columns:
         df = df[df["is_primary"].fillna(True).astype(bool)]
+    org = _organism_for_species_key(species_key)
+    conc_map = load_curated_concentrations(org, include_base_ids=True)
+    fallback_x = load_domain_median_concentration(org)
     rows: list[dict[str, Any]] = []
     for _, r in df.iterrows():
         if pd.isna(r.get("pred_log10")):
             continue
+        sub_id = str(r["substrate_id"])
+        km_log10 = float(r["pred_log10"])
+        km_mM = float(10.0 ** km_log10)
+        x_val = lookup_concentration(sub_id, conc_map, default=fallback_x)
         rows.append({
             "reaction_id": str(r["reaction_id"]),
-            "substrate_id": str(r["substrate_id"]),
-            "km_log10": float(r["pred_log10"]),
+            "substrate_id": sub_id,
+            "km_mM": km_mM,
+            "km_log10": km_log10,
             "km_sd_total": float(r["sd_total"]) if pd.notna(r.get("sd_total")) else 0.45,
-            "x_mM": 1.0,
+            "x_mM": x_val,
+            "eps_mm": float(michaelis_menten_elasticity(x_val / km_mM)),
         })
     return rows
+
+
+def load_gotenzymes2_kinetics(
+    model_id: str,
+    *,
+    organism: str = "ecoli",
+    default_x_mM: float | None = None,
+) -> list[dict[str, Any]]:
+    """Load GotEnzymes2 Km kinetics for ``model_id`` formatted for ``apply_kinetic_table``.
+
+    Aggregates multiple isozymes/subunits per ``(reaction_id, substrate_id)`` via median ``km_mM``
+    and pairs each substrate with curated ``[S]`` from ``metabolite_conc_curated.csv``.
+    """
+    df = _ext_load_gotenzymes2_kinetics(model_id)
+    if df.empty:
+        return []
+    df = df.dropna(subset=["reaction_id", "substrate_id", "km_mM"]).copy()
+    df["km_mM"] = pd.to_numeric(df["km_mM"], errors="coerce")
+    df = df[np.isfinite(df["km_mM"]) & (df["km_mM"] > 0.0)]
+    if df.empty:
+        return []
+    conc_map = load_curated_concentrations(organism, include_base_ids=True)
+    fallback_x = (
+        float(default_x_mM)
+        if default_x_mM is not None
+        else load_domain_median_concentration(organism)
+    )
+    rows: list[dict[str, Any]] = []
+    for (rid, sid), grp in df.groupby(["reaction_id", "substrate_id"], sort=True):
+        km_med = float(np.median(grp["km_mM"].to_numpy(dtype=float)))
+        sub_id = str(sid)
+        x_val = lookup_concentration(sub_id, conc_map, default=fallback_x)
+        rows.append({
+            "reaction_id": str(rid),
+            "substrate_id": sub_id,
+            "km_mM": km_med,
+            "km_log10": float(np.log10(km_med)),
+            "x_mM": x_val,
+            "eps_mm": float(michaelis_menten_elasticity(x_val / km_med)),
+        })
+    return rows
+
+
+def load_ich360_kinetics(
+    *,
+    referenced_only: bool = True,
+    organism: str = "ecoli",
+    default_x_mM: float | None = None,
+) -> list[dict[str, Any]]:
+    """Load curated experimental iCH360 kinetics formatted for ``apply_kinetic_table``.
+
+    Parameters
+    ----------
+    referenced_only:
+        If True, retain only entries with ``km_has_ref == True`` (literature-referenced Km).
+        If False, include all finite positive Km entries in ``ich360_curated_kinetics.csv``.
+    """
+    df = _ext_load_ich360_kinetics()
+    if df.empty:
+        return []
+    if referenced_only and "km_has_ref" in df.columns:
+        df = df[df["km_has_ref"].fillna(False).astype(bool)].copy()
+    rid_col = "base_reaction_id" if "base_reaction_id" in df.columns else "reaction_id"
+    df = df.dropna(subset=[rid_col, "substrate_id", "km_mM"]).copy()
+    df["km_mM"] = pd.to_numeric(df["km_mM"], errors="coerce")
+    df = df[np.isfinite(df["km_mM"]) & (df["km_mM"] > 0.0)]
+    if df.empty:
+        return []
+    conc_map = load_curated_concentrations(organism, include_base_ids=True)
+    fallback_x = (
+        float(default_x_mM)
+        if default_x_mM is not None
+        else load_domain_median_concentration(organism)
+    )
+    rows: list[dict[str, Any]] = []
+    for (rid, sid), grp in df.groupby([rid_col, "substrate_id"], sort=True):
+        km_med = float(np.median(grp["km_mM"].to_numpy(dtype=float)))
+        sub_id = str(sid)
+        x_val = lookup_concentration(sub_id, conc_map, default=fallback_x)
+        rows.append({
+            "reaction_id": str(rid),
+            "substrate_id": sub_id,
+            "km_mM": km_med,
+            "km_log10": float(np.log10(km_med)),
+            "x_mM": x_val,
+            "eps_mm": float(michaelis_menten_elasticity(x_val / km_med)),
+        })
+    return rows
+
+
+def filter_substrate_kinetic_rows(base_sys: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep only kinetic rows whose (reaction_id, substrate_id) is an active substrate in base_sys.HA."""
+    rxn_idx = base_sys.metadata.get("flux_index") or {r: j for j, r in enumerate(base_sys.flux_names)}
+    met_idx = base_sys.metadata.get("state_index") or {m: i for i, m in enumerate(base_sys.state_names)}
+    filtered: list[dict[str, Any]] = []
+    for r in rows:
+        rid = str(r.get("reaction_id", ""))
+        if rid not in rxn_idx:
+            continue
+        sid = r.get("substrate_id")
+        if sid is not None:
+            sid_s = str(sid)
+            if sid_s not in met_idx:
+                continue
+            if base_sys.HA[rxn_idx[rid], met_idx[sid_s]] <= 0.0:
+                continue
+        filtered.append(r)
+    return filtered
 
 
 def build_catpred_closedloop_jobs(mode: str) -> list[dict[str, Any]]:
@@ -161,24 +298,190 @@ def _get_cat_rows(model_name: str) -> list[dict[str, Any]]:
         if model_name == "e_coli_core":
             p = ROOT / "results" / "track2" / "ecoli_core_catpred_kinetics.csv"
             if p.exists():
+                conc_map = load_curated_concentrations("ecoli", include_base_ids=True)
+                fallback_x = load_domain_median_concentration("ecoli")
                 df = pd.read_csv(p)
                 df = df[(df["is_primary"].fillna(True)) & (~df["is_membrane_or_cap"].fillna(False))]
-                _CAT_TABLES[model_name] = [
-                    {
-                        "reaction_id": str(r["reaction_id"]),
-                        "substrate_id": str(r["substrate_id"]),
-                        "km_log10": float(r["km_log10"]),
-                        "km_sd_total": float(r["km_sd_total"]),
-                        "x_mM": float(r["x_mM_phys"]) if pd.notna(r.get("x_mM_phys")) else 1.0,
-                    }
-                    for _, r in df.iterrows()
-                    if pd.notna(r.get("km_log10"))
-                ]
+                rows: list[dict[str, Any]] = []
+                for _, r in df.iterrows():
+                    if pd.isna(r.get("km_log10")):
+                        continue
+                    sub_id = str(r["substrate_id"])
+                    km_log10 = float(r["km_log10"])
+                    km_mM = float(10.0 ** km_log10)
+                    x_val = (
+                        float(r["x_mM_phys"])
+                        if pd.notna(r.get("x_mM_phys"))
+                        else lookup_concentration(sub_id, conc_map, default=fallback_x)
+                    )
+                    rows.append(
+                        {
+                            "reaction_id": str(r["reaction_id"]),
+                            "substrate_id": sub_id,
+                            "km_mM": km_mM,
+                            "km_log10": km_log10,
+                            "km_sd_total": float(r["km_sd_total"]) if pd.notna(r.get("km_sd_total")) else 0.45,
+                            "x_mM": x_val,
+                            "eps_mm": float(michaelis_menten_elasticity(x_val / km_mM)),
+                        }
+                    )
+                _CAT_TABLES[model_name] = rows
             else:
                 _CAT_TABLES[model_name] = []
         else:
             _CAT_TABLES[model_name] = load_real_step2_kinetics_table("ecoli_iML1515")
     return _CAT_TABLES[model_name]
+
+
+FIVEWAY_SOURCES: tuple[str, ...] = (
+    "ideal_ha1",
+    "ich360_exp_ref",
+    "ich360_exp_all",
+    "catpred_mean",
+    "catpred_uq",
+    "gotenzymes2",
+)
+
+_FIVEWAY_TABLE_CACHE: dict[tuple[str, str], list[dict[str, Any]]] = {}
+
+
+def _get_fiveway_rows(model_name: str, kinetics_source: str) -> list[dict[str, Any]]:
+    if kinetics_source == "ideal_ha1":
+        return []
+    key = (model_name, kinetics_source)
+    if key not in _FIVEWAY_TABLE_CACHE:
+        if kinetics_source == "ich360_exp_ref":
+            _FIVEWAY_TABLE_CACHE[key] = load_ich360_kinetics(referenced_only=True, organism="ecoli")
+        elif kinetics_source == "ich360_exp_all":
+            _FIVEWAY_TABLE_CACHE[key] = load_ich360_kinetics(referenced_only=False, organism="ecoli")
+        elif kinetics_source in ("catpred_mean", "catpred_uq"):
+            _FIVEWAY_TABLE_CACHE[key] = _get_cat_rows(model_name)
+        elif kinetics_source == "gotenzymes2":
+            _FIVEWAY_TABLE_CACHE[key] = load_gotenzymes2_kinetics(model_name, organism="ecoli")
+        else:
+            raise ValueError(f"Unknown kinetics_source: {kinetics_source!r}")
+    return _FIVEWAY_TABLE_CACHE[key]
+
+
+def build_fiveway_closedloop_jobs(mode: str = "smoke") -> list[dict[str, Any]]:
+    """Build 5-way downstream kinetics closed-loop Pareto jobs on e_coli_core and iML1515.
+
+    Compares ``ideal_ha1``, ``ich360_exp_ref``, ``ich360_exp_all``, ``catpred_mean``,
+    ``catpred_uq`` (Monte Carlo draws via ``km_sd_total``), and ``gotenzymes2``.
+    """
+    smoke = mode == "smoke"
+    r_core = [2.0, 20.0] if smoke else np.logspace(np.log10(0.2), np.log10(300.0), 15).tolist()
+    n_uq_core = 2 if smoke else 50
+    r_iml = [10.0] if smoke else np.logspace(np.log10(0.5), np.log10(150.0), 10).tolist()
+    n_uq_iml = 1 if smoke else 30
+
+    det_sources = ("ideal_ha1", "ich360_exp_ref", "ich360_exp_all", "catpred_mean", "gotenzymes2")
+    jobs: list[dict[str, Any]] = []
+    for model_name, r_grid, n_uq in (
+        ("e_coli_core", r_core, n_uq_core),
+        ("iML1515", r_iml, n_uq_iml),
+    ):
+        for src in det_sources:
+            for rv in r_grid:
+                jobs.append({
+                    "model": model_name,
+                    "kinetics_source": src,
+                    "draw_id": -1,
+                    "R_scale": float(rv),
+                })
+        for d in range(n_uq):
+            for rv in r_grid:
+                jobs.append({
+                    "model": model_name,
+                    "kinetics_source": "catpred_uq",
+                    "draw_id": int(d),
+                    "R_scale": float(rv),
+                })
+    return jobs
+
+
+def run_fiveway_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
+    """Execute one 5-way downstream kinetics closed-loop FEC-MPC job."""
+    t0 = time.perf_counter()
+    model_name = str(job["model"])
+    source = str(job["kinetics_source"])
+    draw_id = int(job.get("draw_id", -1))
+
+    if model_name == "e_coli_core":
+        base_s = _get_ecoli_base_sys(12.0)
+        w0 = np.asarray(base_s.metadata["w0"], dtype=float)
+        s = dataclasses.replace(base_s, w_func=lambda t, wb=w0: wb * (1.0 + (0.8 if t > 0.0 else 0.0)))
+        ki = s.metadata["state_index"]["atp_c"]
+        t0_sim, t1_sim, dt, th = -0.2, 1.3, 0.05, 0.3
+    elif model_name == "iML1515":
+        s, km = _get_iml_base_sys()
+        ki = s.metadata["state_index"][km]
+        t0_sim, t1_sim, dt, th = 0.0, 0.8, 0.1, 0.3
+    else:
+        raise ValueError(f"Unsupported model for five-way closed-loop job: {model_name!r}")
+
+    raw_rows = _get_fiveway_rows(model_name, source)
+    if source == "catpred_uq":
+        rng = np.random.default_rng(80000 + draw_id)
+        rows = [
+            {
+                "reaction_id": r["reaction_id"],
+                "substrate_id": r["substrate_id"],
+                "x_mM": r["x_mM"],
+                "km_mM": float(10.0 ** (r["km_log10"] + float(rng.normal(0.0, r.get("km_sd_total", 0.45))))),
+            }
+            for r in raw_rows
+        ]
+    else:
+        rows = raw_rows
+
+    applied_rows = filter_substrate_kinetic_rows(s, rows) if rows else []
+    if applied_rows:
+        s = apply_kinetic_table(s, applied_rows)
+        mean_eps = float(
+            np.mean([
+                michaelis_menten_elasticity(float(r["x_mM"]) / float(r["km_mM"]))
+                for r in applied_rows
+                if "km_mM" in r
+            ])
+        )
+    else:
+        mean_eps = 1.0
+
+    qd = np.full(s.nx, 0.05, dtype=float)
+    qd[ki] = 1.0
+    if model_name == "e_coli_core" and "nadh_c" in s.metadata["state_index"]:
+        qd[s.metadata["state_index"]["nadh_c"]] = 0.3
+
+    res = simulate_fec(
+        s,
+        Q=qd,
+        R=np.full(s.nu, float(job["R_scale"]), dtype=float),
+        t_init=t0_sim,
+        t_end=t1_sim,
+        dt=dt,
+        T_horizon=th,
+        t_disturb=0.0,
+        key_state_idx=ki,
+        discretization="implicit_euler",
+    )
+    m = res["metrics"]
+    return {
+        "model": model_name,
+        "kinetics_source": source,
+        "draw_id": draw_id,
+        "R_scale": float(job["R_scale"]),
+        "nv": int(s.nv),
+        "n_applied_km": int(len(applied_rows)),
+        "mean_eps": float(mean_eps),
+        "converged": bool(m["converged"]),
+        "max_slack": float(m["max_slack"]),
+        "atp_min": float(m["key_state_min_post"]),
+        "atp_undershoot": float(1.0 - m["key_state_min_post"]),
+        "control_effort": float(m["control_effort"]),
+        "settling_time_2pct": float(m["settling_time_2pct"]),
+        "elapsed_sec": round(time.perf_counter() - t0, 3),
+    }
 
 
 def run_catpred_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:

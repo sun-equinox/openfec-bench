@@ -1,0 +1,772 @@
+{
+  "phase2_o2_atlas_anchor": {
+    "available": true,
+    "source": "results/phase2/phase2_o2_atlas.csv",
+    "n_converged": 640,
+    "effort_ratio_o2_4_vs_22": 4.718904448670623,
+    "by_o2_cap": [
+      {
+        "o2_cap": 4.0,
+        "n_runs": 96,
+        "median_control_effort": 3.3823512934846214,
+        "median_atp_undershoot": 0.22764088540528166,
+        "median_settling_time_2pct": 0.175
+      },
+      {
+        "o2_cap": 8.0,
+        "n_runs": 100,
+        "median_control_effort": 1.9291340953787632,
+        "median_atp_undershoot": 0.2261990170283787,
+        "median_settling_time_2pct": 0.125
+      },
+      {
+        "o2_cap": 12.0,
+        "n_runs": 104,
+        "median_control_effort": 1.147843261611559,
+        "median_atp_undershoot": 0.22285428939907764,
+        "median_settling_time_2pct": 0.1125
+      },
+      {
+        "o2_cap": 16.0,
+        "n_runs": 110,
+        "median_control_effort": 0.8648278723452238,
+        "median_atp_undershoot": 0.22455992451050086,
+        "median_settling_time_2pct": 0.1
+      },
+      {
+        "o2_cap": 20.0,
+        "n_runs": 115,
+        "median_control_effort": 0.7806858277130613,
+        "median_atp_undershoot": 0.2247969357819401,
+        "median_settling_time_2pct": 0.1
+      },
+      {
+        "o2_cap": 22.0,
+        "n_runs": 115,
+        "median_control_effort": 0.7167662177261237,
+        "median_atp_undershoot": 0.2218330771566635,
+        "median_settling_time_2pct": 0.1
+      }
+    ]
+  },
+  "yao2011": {
+    "source": "Yao2011 (E. coli BW25113 WT chemostat)",
+    "o2_cap_used": 14.7,
+    "atpm_shock_frac": 0.7,
+    "r_scale": 10.8,
+    "dilution_rates": [
+      0.2,
+      0.4,
+      0.6,
+      0.7
+    ],
+    "exp_qglc": [
+      3.07,
+      4.75,
+      6.67,
+      8.05
+    ],
+    "exp_qac": [
+      0.0,
+      0.01,
+      0.88,
+      1.33
+    ],
+    "exp_pdh": [
+      3.88,
+      4.2,
+      5.68,
+      7.0
+    ],
+    "exp_cs": [
+      3.01,
+      3.21,
+      3.35,
+      3.88
+    ],
+    "core_pfba_mu": [
+      0.23868481458895258,
+      0.39268158849912793,
+      0.5580684506152749,
+      0.6214250333999357
+    ],
+    "core_pfba_qac": [
+      6.102002830886904e-14,
+      9.661394583764311e-14,
+      0.4629675570427783,
+      3.2182587550177333
+    ],
+    "fec_converged": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "fec_control_effort": [
+      2.458799112887828,
+      1.3263032043584748,
+      0.820750555148398,
+      0.7320946872185736
+    ],
+    "fec_atp_undershoot": [
+      0.2532746488344021,
+      0.238328274998864,
+      0.22440837592873064,
+      0.2181779262716208
+    ],
+    "fec_settling_time_2pct": [
+      0.10000000000000003,
+      0.10000000000000003,
+      0.10000000000000003,
+      0.10000000000000003
+    ],
+    "max_steady_state_residual": 1.38240076489556e-13,
+    "qac_pearson_r": 0.8616644790779251,
+    "qac_spearman_rho": 1.0,
+    "mu_vs_D_pearson_r": 0.9993916444331463,
+    "mu_vs_D_spearman_rho": 1.0,
+    "effort_vs_exp_qac_pearson_r": -0.795943484859381,
+    "effort_vs_exp_qac_spearman_rho": -1.0
+  },
+  "millard2021": {
+    "source": "Millard2021 (E. coli K-12 MG1655 batch, 1/10/30 mM acetate)",
+    "units": {
+      "time_h": "h",
+      "ace_mM": "mM",
+      "glc_mM": "mM",
+      "biomass_gDW_L": "gDW/L"
+    },
+    "conditions": {
+      "ace_1mM": {
+        "time_h": [
+          0.0,
+          0.75,
+          1.25,
+          1.58,
+          1.92,
+          2.25,
+          2.58,
+          2.92,
+          3.25,
+          3.58,
+          3.92,
+          4.25
+        ],
+        "ace_mM": [
+          0.958577777777778,
+          1.21777777777778,
+          1.45604444444444,
+          1.61364444444444,
+          1.84195555555556,
+          2.09435555555556,
+          2.34062222222222,
+          2.54257777777777,
+          2.87071111111111,
+          3.21031111111111,
+          3.45235555555556,
+          3.82533333333334
+        ],
+        "glc_mM": [
+          12.6597333333333,
+          11.9168,
+          11.9826666666667,
+          11.2482666666667,
+          10.5389333333333,
+          10.0416,
+          9.09706666666667,
+          7.84106666666667,
+          6.57813333333333,
+          5.30506666666667,
+          3.43946666666667,
+          1.42053333333333
+        ],
+        "biomass_gDW_L": [
+          0.06308,
+          0.10374,
+          0.1406,
+          0.17138,
+          0.21888,
+          0.26828,
+          0.3268,
+          0.38228,
+          0.5016,
+          0.6384,
+          0.7486,
+          0.912
+        ],
+        "ace_0_mM": 0.958577777777778,
+        "ace_end_mM": 3.82533333333334,
+        "dAce_mM": 2.866755555555562,
+        "dGlc_consumed_mM": 11.23919999999997,
+        "dAce_dGlc": 0.25506758092707393,
+        "mu_h1": 0.6298189164992257,
+        "growth_fit_r2": 0.9991315866420512,
+        "regime": "overflow_secretion"
+      },
+      "ace_10mM": {
+        "time_h": [
+          0.08,
+          0.83,
+          1.33,
+          1.83,
+          2.33,
+          2.83,
+          3.33,
+          3.83,
+          4.17,
+          4.5,
+          4.83
+        ],
+        "ace_mM": [
+          8.88456589469475,
+          8.85599246026519,
+          9.1248919518524,
+          9.2800696145609,
+          9.40272189057132,
+          9.66639334001591,
+          9.56291042089662,
+          9.62504611335107,
+          9.69102125987831,
+          9.55877657880709,
+          9.95322822721011
+        ],
+        "glc_mM": [
+          13.8064862685101,
+          13.2692452638337,
+          13.2085824501727,
+          11.8221501732195,
+          11.5518806687884,
+          10.1095834794329,
+          8.99526909192378,
+          6.93915325147044,
+          5.19623305449033,
+          3.557237291417,
+          0.444963885214762
+        ],
+        "biomass_gDW_L": [
+          0.07904,
+          0.10678,
+          0.1425,
+          0.19988,
+          0.27246,
+          0.3914,
+          0.5282,
+          0.7106,
+          0.779,
+          0.9386,
+          1.1096
+        ],
+        "ace_0_mM": 8.88456589469475,
+        "ace_end_mM": 9.95322822721011,
+        "dAce_mM": 1.068662332515359,
+        "dGlc_consumed_mM": 13.36152238329534,
+        "dAce_dGlc": 0.0799805816926526,
+        "mu_h1": 0.5823235601360697,
+        "growth_fit_r2": 0.9957214876332187,
+        "regime": "threshold_switch"
+      },
+      "ace_30mM": {
+        "time_h": [
+          0.0,
+          0.72,
+          1.22,
+          1.55,
+          1.88,
+          2.22,
+          2.55,
+          2.88,
+          3.22,
+          3.55,
+          3.88,
+          4.22,
+          4.72,
+          5.22,
+          5.72
+        ],
+        "ace_mM": [
+          29.9277777777777,
+          29.7741333333334,
+          30.2449777777778,
+          30.0097777777778,
+          29.6730666666666,
+          30.1202222222223,
+          29.9384444444444,
+          29.7116888888888,
+          29.7473777777778,
+          29.8632,
+          29.2348,
+          29.0688444444445,
+          28.2377777777778,
+          27.6480888888889,
+          27.1892
+        ],
+        "glc_mM": [
+          12.6936,
+          12.1504,
+          11.9272,
+          11.4909333333333,
+          10.9416,
+          10.3442666666667,
+          10.2381333333333,
+          9.62586666666667,
+          9.24586666666667,
+          8.50746666666667,
+          7.41546666666667,
+          6.11973333333333,
+          4.36613333333333,
+          2.0368,
+          0.05
+        ],
+        "biomass_gDW_L": [
+          0.0627,
+          0.09196,
+          0.11932,
+          0.14136,
+          0.1748,
+          0.21204,
+          0.2508,
+          0.29108,
+          0.3344,
+          0.3876,
+          0.4978,
+          0.6118,
+          0.7524,
+          0.9994,
+          1.1172
+        ],
+        "ace_0_mM": 29.9277777777777,
+        "ace_end_mM": 27.1892,
+        "dAce_mM": -2.7385777777776994,
+        "dGlc_consumed_mM": 12.6436,
+        "dAce_dGlc": -0.2165979450297146,
+        "mu_h1": 0.5175893638301842,
+        "growth_fit_r2": 0.9974355384493566,
+        "regime": "co_consumption"
+      }
+    }
+  },
+  "ishii2007": {
+    "source": "Ishii2007 (E. coli BW25113 WT chemostat, D=0.2 h^-1)",
+    "qglc_exp_mmol_gdw_h": 2.86,
+    "n_matched": 33,
+    "flipped_for_convention": [
+      "PGM",
+      "RPI"
+    ],
+    "e_coli_core": {
+      "pfba_mu_h1": 0.21943521785018102,
+      "pearson_r": 0.9877803460966764,
+      "spearman_rho": 0.8916712281929385,
+      "mae_pct": 7.382886443697394,
+      "rmse_pct": 9.588347375001067,
+      "raw_signed_pearson_r": 0.6373131473850179,
+      "raw_signed_spearman_rho": 0.7250037089045387
+    },
+    "iCH360": {
+      "pfba_mu_h1": 0.2293833660187685,
+      "pearson_r": 0.9896960297479103,
+      "spearman_rho": 0.9159206101387062,
+      "mae_pct": 6.433620529186935,
+      "rmse_pct": 8.999877163566165,
+      "raw_signed_pearson_r": 0.6425291560073758,
+      "raw_signed_spearman_rho": 0.7492671633389784
+    },
+    "top_residuals_ich360": [
+      {
+        "observable": "PDH",
+        "exp_pct": 128.0,
+        "ich360_pct": 106.19142385447914,
+        "abs_err_pct": 21.80857614552086
+      },
+      {
+        "observable": "EX_pyr(e)",
+        "exp_pct": 21.5,
+        "ich360_pct": 0.0,
+        "abs_err_pct": 21.5
+      },
+      {
+        "observable": "PYKF",
+        "exp_pct": 47.00000000000001,
+        "ich360_pct": 28.509350634851916,
+        "abs_err_pct": 18.49064936514809
+      },
+      {
+        "observable": "ICL",
+        "exp_pct": 16.5,
+        "ich360_pct": 0.0,
+        "abs_err_pct": 16.5
+      },
+      {
+        "observable": "MALS",
+        "exp_pct": 16.5,
+        "ich360_pct": 0.0,
+        "abs_err_pct": 16.5
+      }
+    ],
+    "matched_fluxes": [
+      {
+        "observable": "EX_co2(e)",
+        "core_rxn": "EX_co2_e",
+        "ich360_rxn": "EX_co2_e",
+        "orientation_sign": 1.0,
+        "exp_pct": 268.0,
+        "core_pct": 273.49037016701277,
+        "ich360_pct": 271.24099862687893,
+        "core_raw_pct": 273.49037016701277,
+        "ich360_raw_pct": 271.24099862687893
+      },
+      {
+        "observable": "GAPD",
+        "core_rxn": "GAPD",
+        "ich360_rxn": "GAPD",
+        "orientation_sign": 1.0,
+        "exp_pct": 173.0,
+        "core_pct": 169.97085632634492,
+        "ich360_pct": 173.0536994815093,
+        "core_raw_pct": 169.97085632634492,
+        "ich360_raw_pct": 173.0536994815093
+      },
+      {
+        "observable": "PGM",
+        "core_rxn": "PGM",
+        "ich360_rxn": "PGM",
+        "orientation_sign": -1.0,
+        "exp_pct": 162.00000000000003,
+        "core_pct": 158.49270646956623,
+        "ich360_pct": 158.84468322023324,
+        "core_raw_pct": -158.49270646956623,
+        "ich360_raw_pct": -158.84468322023324
+      },
+      {
+        "observable": "PDH",
+        "core_rxn": "PDH",
+        "ich360_rxn": "PDH",
+        "orientation_sign": 1.0,
+        "exp_pct": 128.0,
+        "core_pct": 110.78856426734608,
+        "ich360_pct": 106.19142385447914,
+        "core_raw_pct": 110.78856426734608,
+        "ich360_raw_pct": 106.19142385447914
+      },
+      {
+        "observable": "GLCptspp",
+        "core_rxn": "GLCpts",
+        "ich360_rxn": "GLCptspp",
+        "orientation_sign": 1.0,
+        "exp_pct": 100.0,
+        "core_pct": 100.00000000000003,
+        "ich360_pct": 100.0,
+        "core_raw_pct": 100.00000000000003,
+        "ich360_raw_pct": 100.0
+      },
+      {
+        "observable": "FBA",
+        "core_rxn": "FBA",
+        "ich360_rxn": "FBA",
+        "orientation_sign": 1.0,
+        "exp_pct": 86.5,
+        "core_pct": 82.73492724996593,
+        "ich360_pct": 85.32663190921573,
+        "core_raw_pct": 82.73492724996593,
+        "ich360_raw_pct": 85.32663190921573
+      },
+      {
+        "observable": "MDH",
+        "core_rxn": "MDH",
+        "ich360_rxn": "MDH",
+        "orientation_sign": 1.0,
+        "exp_pct": 86.5,
+        "core_pct": 73.75541860309767,
+        "ich360_pct": 79.68639246173721,
+        "core_raw_pct": 73.75541860309767,
+        "ich360_raw_pct": 79.68639246173721
+      },
+      {
+        "observable": "PFKA",
+        "core_rxn": "PFK",
+        "ich360_rxn": "PFK",
+        "orientation_sign": 1.0,
+        "exp_pct": 86.5,
+        "core_pct": 82.73492724996593,
+        "ich360_pct": 85.32663190921575,
+        "core_raw_pct": 82.73492724996593,
+        "ich360_raw_pct": 85.32663190921575
+      },
+      {
+        "observable": "TPI",
+        "core_rxn": "TPI",
+        "ich360_rxn": "TPI",
+        "orientation_sign": 1.0,
+        "exp_pct": 86.5,
+        "core_pct": 82.73492724996593,
+        "ich360_pct": 84.19330163233992,
+        "core_raw_pct": 82.73492724996593,
+        "ich360_raw_pct": 84.19330163233992
+      },
+      {
+        "observable": "ACONTa",
+        "core_rxn": "ACONTa",
+        "ich360_rxn": "ACONTa",
+        "orientation_sign": 1.0,
+        "exp_pct": 84.50000000000001,
+        "core_pct": 82.03334365689334,
+        "ich360_pct": 79.92203173773893,
+        "core_raw_pct": 82.03334365689334,
+        "ich360_raw_pct": 79.92203173773893
+      },
+      {
+        "observable": "CS",
+        "core_rxn": "CS",
+        "ich360_rxn": "CS",
+        "orientation_sign": 1.0,
+        "exp_pct": 84.50000000000001,
+        "core_pct": 82.03334365689334,
+        "ich360_pct": 79.92203173773893,
+        "core_raw_pct": 82.03334365689334,
+        "ich360_raw_pct": 79.92203173773893
+      },
+      {
+        "observable": "PGI",
+        "core_rxn": "PGI",
+        "ich360_rxn": "PGI",
+        "orientation_sign": 1.0,
+        "exp_pct": 82.50000000000001,
+        "core_pct": 69.5275934256823,
+        "ich360_pct": 76.88095514179072,
+        "core_raw_pct": 69.5275934256823,
+        "ich360_raw_pct": 76.88095514179072
+      },
+      {
+        "observable": "FUM",
+        "core_rxn": "FUM",
+        "ich360_rxn": "FUM",
+        "orientation_sign": 1.0,
+        "exp_pct": 76.0,
+        "core_pct": 73.75541860309767,
+        "ich360_pct": 79.6863924617372,
+        "core_raw_pct": 73.75541860309767,
+        "ich360_raw_pct": 79.6863924617372
+      },
+      {
+        "observable": "SUCDi",
+        "core_rxn": "SUCDi",
+        "ich360_rxn": "SUCDi",
+        "orientation_sign": 1.0,
+        "exp_pct": 76.0,
+        "core_pct": 73.75541860309768,
+        "ich360_pct": 71.35081749134594,
+        "core_raw_pct": 73.75541860309768,
+        "ich360_raw_pct": 71.35081749134594
+      },
+      {
+        "observable": "ICDHyr",
+        "core_rxn": "ICDHyr",
+        "ich360_rxn": "ICDHyr",
+        "orientation_sign": 1.0,
+        "exp_pct": 67.5,
+        "core_pct": 82.03334365689336,
+        "ich360_pct": 79.92203173773893,
+        "core_raw_pct": 82.03334365689336,
+        "ich360_raw_pct": 79.92203173773893
+      },
+      {
+        "observable": "AKGDH",
+        "core_rxn": "AKGDH",
+        "ich360_rxn": "AKGDH",
+        "orientation_sign": 1.0,
+        "exp_pct": 59.00000000000001,
+        "core_pct": 73.75541860309768,
+        "ich360_pct": 71.3325470260386,
+        "core_raw_pct": 73.75541860309768,
+        "ich360_raw_pct": 71.3325470260386
+      },
+      {
+        "observable": "PYKF",
+        "core_rxn": "PYK",
+        "ich360_rxn": "PYK",
+        "orientation_sign": 1.0,
+        "exp_pct": 47.00000000000001,
+        "core_pct": 32.52339241860453,
+        "ich360_pct": 28.509350634851916,
+        "core_raw_pct": 32.52339241860453,
+        "ich360_raw_pct": 28.509350634851916
+      },
+      {
+        "observable": "EX_pyr(e)",
+        "core_rxn": "EX_pyr_e",
+        "ich360_rxn": "EX_pyr_e",
+        "orientation_sign": 1.0,
+        "exp_pct": 21.5,
+        "core_pct": 0.0,
+        "ich360_pct": 0.0,
+        "core_raw_pct": 0.0,
+        "ich360_raw_pct": 0.0
+      },
+      {
+        "observable": "ICL",
+        "core_rxn": "ICL",
+        "ich360_rxn": "ICL",
+        "orientation_sign": 1.0,
+        "exp_pct": 16.5,
+        "core_pct": 0.0,
+        "ich360_pct": 0.0,
+        "core_raw_pct": 0.0,
+        "ich360_raw_pct": 0.0
+      },
+      {
+        "observable": "MALS",
+        "core_rxn": "MALS",
+        "ich360_rxn": "MALS",
+        "orientation_sign": 1.0,
+        "exp_pct": 16.5,
+        "core_pct": 0.0,
+        "ich360_pct": 0.0,
+        "core_raw_pct": 0.0,
+        "ich360_raw_pct": 0.0
+      },
+      {
+        "observable": "G6PDH2r",
+        "core_rxn": "G6PDH2r",
+        "ich360_rxn": "G6PDH2r",
+        "orientation_sign": 1.0,
+        "exp_pct": 16.0,
+        "core_pct": 28.899531761055936,
+        "ich360_pct": 23.119044858209275,
+        "core_raw_pct": 28.899531761055936,
+        "ich360_raw_pct": 23.119044858209275
+      },
+      {
+        "observable": "GND",
+        "core_rxn": "GND",
+        "ich360_rxn": "GND",
+        "orientation_sign": 1.0,
+        "exp_pct": 16.0,
+        "core_pct": 28.89953176105593,
+        "ich360_pct": 23.119044858209275,
+        "core_raw_pct": 28.89953176105593,
+        "ich360_raw_pct": 23.119044858209275
+      },
+      {
+        "observable": "PPC",
+        "core_rxn": "PPC",
+        "ich360_rxn": "PPC",
+        "orientation_sign": 1.0,
+        "exp_pct": 12.5,
+        "core_pct": 21.986488121380216,
+        "ich360_pct": 23.70480588067346,
+        "core_raw_pct": 21.986488121380216,
+        "ich360_raw_pct": 23.70480588067346
+      },
+      {
+        "observable": "RPI",
+        "core_rxn": "RPI",
+        "ich360_rxn": "RPI",
+        "orientation_sign": -1.0,
+        "exp_pct": 11.0,
+        "core_pct": 15.148213428185667,
+        "ich360_pct": 13.59629288136489,
+        "core_raw_pct": -15.148213428185667,
+        "ich360_raw_pct": -13.59629288136489
+      },
+      {
+        "observable": "EX_akg(e)",
+        "core_rxn": "EX_akg_e",
+        "ich360_rxn": "EX_akg_e",
+        "orientation_sign": 1.0,
+        "exp_pct": 8.500000000000002,
+        "core_pct": 0.0,
+        "ich360_pct": 0.0,
+        "core_raw_pct": 0.0,
+        "ich360_raw_pct": 0.0
+      },
+      {
+        "observable": "RPE",
+        "core_rxn": "RPE",
+        "ich360_rxn": "RPE",
+        "orientation_sign": 1.0,
+        "exp_pct": 5.0,
+        "core_pct": 13.75131833287026,
+        "ich360_pct": 9.2035080782076,
+        "core_raw_pct": 13.75131833287026,
+        "ich360_raw_pct": 9.2035080782076
+      },
+      {
+        "observable": "TALA",
+        "core_rxn": "TALA",
+        "ich360_rxn": "TALA",
+        "orientation_sign": 1.0,
+        "exp_pct": 4.0,
+        "core_pct": 8.260556258111974,
+        "ich360_pct": 6.125645588414921,
+        "core_raw_pct": 8.260556258111974,
+        "ich360_raw_pct": 6.125645588414921
+      },
+      {
+        "observable": "TKT1",
+        "core_rxn": "TKT1",
+        "ich360_rxn": "TKT1",
+        "orientation_sign": 1.0,
+        "exp_pct": 4.0,
+        "core_pct": 8.260556258111972,
+        "ich360_pct": 6.125645588414921,
+        "core_raw_pct": 8.260556258111972,
+        "ich360_raw_pct": 6.125645588414921
+      },
+      {
+        "observable": "TKT2",
+        "core_rxn": "TKT2",
+        "ich360_rxn": "TKT2",
+        "orientation_sign": 1.0,
+        "exp_pct": 1.0,
+        "core_pct": 5.49076207475829,
+        "ich360_pct": 3.0778624897926803,
+        "core_raw_pct": 5.49076207475829,
+        "ich360_raw_pct": 3.0778624897926803
+      },
+      {
+        "observable": "ACALD",
+        "core_rxn": "ACALD",
+        "ich360_rxn": "ACALD",
+        "orientation_sign": 1.0,
+        "exp_pct": 0.0,
+        "core_pct": 0.0,
+        "ich360_pct": 0.0,
+        "core_raw_pct": 0.0,
+        "ich360_raw_pct": 0.0
+      },
+      {
+        "observable": "LDH_D",
+        "core_rxn": "LDH_D",
+        "ich360_rxn": "LDH_D",
+        "orientation_sign": 1.0,
+        "exp_pct": 0.0,
+        "core_pct": 0.0,
+        "ich360_pct": 0.0,
+        "core_raw_pct": 0.0,
+        "ich360_raw_pct": 0.0
+      },
+      {
+        "observable": "ME1",
+        "core_rxn": "ME1",
+        "ich360_rxn": "ME1",
+        "orientation_sign": 1.0,
+        "exp_pct": 0.0,
+        "core_pct": 0.0,
+        "ich360_pct": 0.0,
+        "core_raw_pct": 0.0,
+        "ich360_raw_pct": 0.0
+      },
+      {
+        "observable": "PTAr",
+        "core_rxn": "PTAr",
+        "ich360_rxn": "PTAr",
+        "orientation_sign": 1.0,
+        "exp_pct": 0.0,
+        "core_pct": 1.3918680068065157e-12,
+        "ich360_pct": -4.656209636666189,
+        "core_raw_pct": 1.3918680068065157e-12,
+        "ich360_raw_pct": -4.656209636666189
+      }
+    ]
+  }
+}

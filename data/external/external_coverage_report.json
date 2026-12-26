@@ -1,0 +1,204 @@
+{
+  "ich360_rows": 1293,
+  "ich360_km_referenced_rows": 336,
+  "ich360_median_kcat_s1": 19.991,
+  "ich360_median_km_mM": 0.3,
+  "metabolite_conc_rows": 257,
+  "metabolite_conc_by_organism": {
+    "ecoli": 119,
+    "mammalian": 74,
+    "yeast": 64
+  },
+  "metabolite_conc_sources": {
+    "Bennett2009_COBRAk": 74,
+    "Park2016_mammalian": 74,
+    "Park2016_yeast": 64,
+    "Park2016_ecoli": 31,
+    "Bennett2009_Park2016_curated": 14
+  },
+  "park2016_note": "Park et al. (2016) Nature Chem Biol 3-species FREN .mat measured concentrations (ecoli, yeast, mammalian) overlaid with Bennett 2009 COBRA-k + central-carbon fallback for E. coli.",
+  "schmidt_rows": 3878,
+  "schmidt_glucose_mg1655_pool_g_gdw": 0.2777,
+  "gotenzymes2_total_rows": 22550,
+  "gotenzymes2_models_covered": 14,
+  "gotenzymes2_species_coverage": {
+    "e_coli_core": {
+      "org": "eco",
+      "total_gene_rxns": 69,
+      "mapped_rxns": 51,
+      "rxn_coverage": 0.7391,
+      "rows": 243
+    },
+    "iML1515": {
+      "org": "eco",
+      "total_gene_rxns": 2266,
+      "mapped_rxns": 956,
+      "rxn_coverage": 0.4219,
+      "rows": 2806
+    },
+    "iAB_RBC_283": {
+      "org": "hsa",
+      "total_gene_rxns": 305,
+      "mapped_rxns": 203,
+      "rxn_coverage": 0.6656,
+      "rows": 686
+    },
+    "iIT341": {
+      "org": "hpy",
+      "total_gene_rxns": 355,
+      "mapped_rxns": 284,
+      "rxn_coverage": 0.8,
+      "rows": 734
+    },
+    "iAF692": {
+      "org": "mba",
+      "total_gene_rxns": 509,
+      "mapped_rxns": 369,
+      "rxn_coverage": 0.725,
+      "rows": 1239
+    },
+    "iSB619": {
+      "org": "sau",
+      "total_gene_rxns": 581,
+      "mapped_rxns": 443,
+      "rxn_coverage": 0.7625,
+      "rows": 1316
+    },
+    "iNF517": {
+      "org": "llm",
+      "total_gene_rxns": 541,
+      "mapped_rxns": 394,
+      "rxn_coverage": 0.7283,
+      "rows": 1053
+    },
+    "iHN637": {
+      "org": "clj",
+      "total_gene_rxns": 615,
+      "mapped_rxns": 422,
+      "rxn_coverage": 0.6862,
+      "rows": 1339
+    },
+    "iNJ661": {
+      "org": "mtu",
+      "total_gene_rxns": 720,
+      "mapped_rxns": 520,
+      "rxn_coverage": 0.7222,
+      "rows": 1574
+    },
+    "iYO844": {
+      "org": "bsu",
+      "total_gene_rxns": 904,
+      "mapped_rxns": 607,
+      "rxn_coverage": 0.6715,
+      "rows": 1792
+    },
+    "iMM904": {
+      "org": "sce",
+      "total_gene_rxns": 1043,
+      "mapped_rxns": 675,
+      "rxn_coverage": 0.6472,
+      "rows": 1950
+    },
+    "STM_v1_0": {
+      "org": "stm",
+      "total_gene_rxns": 2034,
+      "mapped_rxns": 875,
+      "rxn_coverage": 0.4302,
+      "rows": 2550
+    },
+    "iYL1228": {
+      "org": "kpn",
+      "total_gene_rxns": 1894,
+      "mapped_rxns": 880,
+      "rxn_coverage": 0.4646,
+      "rows": 2600
+    },
+    "iJN1463": {
+      "org": "ppu",
+      "total_gene_rxns": 2100,
+      "mapped_rxns": 891,
+      "rxn_coverage": 0.4243,
+      "rows": 2668
+    }
+  },
+  "exp_validation_counts": {
+    "Yao2011": 144,
+    "Millard2021": 114,
+    "Ishii2007": 47
+  },
+  "iml1515_elasticity_shift_1mM_vs_real": {
+    "total_iml1515_km_pairs": 2623,
+    "pairs_with_curated_conc": 1081,
+    "median_abs_delta_eps": 0.1928,
+    "frac_shift_gt_0_2": 0.4847,
+    "mean_eps_hardcoded_1mM": 0.212,
+    "mean_eps_real_conc": 0.3074
+  },
+  "kinetics_head_to_head": {
+    "ecoli_core_catpred_vs_ich360_km_all": {
+      "n": 51,
+      "pearson_r_log10": 0.476,
+      "spearman_rho_log10": 0.389,
+      "rmse_log10": 0.5671,
+      "median_abs_log10_diff": 0.354
+    },
+    "ecoli_core_catpred_vs_ich360_km_referenced_only": {
+      "n": 29,
+      "pearson_r_log10": 0.5457,
+      "spearman_rho_log10": 0.5601,
+      "rmse_log10": 0.6635,
+      "median_abs_log10_diff": 0.4057
+    },
+    "ecoli_core_catpred_vs_ich360_kcat": {
+      "n": 51,
+      "pearson_r_log10": -0.2073,
+      "spearman_rho_log10": -0.2097,
+      "rmse_log10": 1.6124,
+      "median_abs_log10_diff": 0.8156
+    },
+    "ecoli_core_catpred_vs_ge2_km": {
+      "n": 44,
+      "pearson_r_log10": 0.5802,
+      "spearman_rho_log10": 0.5981,
+      "rmse_log10": 0.4821,
+      "median_abs_log10_diff": 0.2461
+    },
+    "ecoli_core_catpred_vs_ge2_kcat": {
+      "n": 44,
+      "pearson_r_log10": 0.8839,
+      "spearman_rho_log10": 0.8067,
+      "rmse_log10": 1.0554,
+      "median_abs_log10_diff": 0.6241
+    },
+    "ecoli_core_ich360_vs_ge2_km_all": {
+      "n": 106,
+      "pearson_r_log10": 0.4247,
+      "spearman_rho_log10": 0.3317,
+      "rmse_log10": 0.6534,
+      "median_abs_log10_diff": 0.4044
+    },
+    "ecoli_core_ich360_vs_ge2_km_referenced_only": {
+      "n": 57,
+      "pearson_r_log10": 0.5298,
+      "spearman_rho_log10": 0.512,
+      "rmse_log10": 0.7633,
+      "median_abs_log10_diff": 0.5285
+    },
+    "ecoli_core_ich360_vs_ge2_kcat": {
+      "n": 106,
+      "pearson_r_log10": -0.0589,
+      "spearman_rho_log10": 0.0235,
+      "rmse_log10": 1.2484,
+      "median_abs_log10_diff": 1.0178
+    }
+  },
+  "iml1515_catpred_vs_gotenzymes2": {
+    "km": {
+      "n": 1028,
+      "pearson_r_log10": 0.7935,
+      "spearman_rho_log10": 0.8065,
+      "rmse_log10": 0.5525,
+      "median_abs_log10_diff": 0.3154
+    }
+  }
+}

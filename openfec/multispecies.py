@@ -17,6 +17,14 @@ if str(ROOT) not in sys.path:
 
 from openfec.cobra_adapter import DEFAULT_BUFFERED_METABOLITES, build_ecoli_core_overflow, from_cobra, load_cobra_model
 from openfec.core import FECSystem
+from openfec.external_data import (
+    load_curated_concentrations,
+    load_domain_median_concentration,
+    load_gotenzymes2_kinetics,
+    lookup_concentration,
+    strip_compartment,
+)
+from openfec.kinetics import apply_kinetic_table, michaelis_menten_elasticity
 
 CACHE_MODELS = ROOT / "data" / "cache" / "models"
 CATALOG_OUT = ROOT / "data" / "phase3" / "bigg_species_catalog.json"
@@ -36,6 +44,23 @@ BIGG_SPECIES_CATALOG: dict[str, dict[str, str]] = {
     "iYL1228": {"species": "K. pneumoniae MGH78578", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iYL1228.json"},
     "iML1515": {"species": "E. coli K-12 iML1515", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iML1515.json"},
     "iJN1463": {"species": "P. putida KT2440", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iJN1463.json"},
+}
+
+SPECIES_CONC_ORGANISM: dict[str, str] = {
+    "e_coli_core": "ecoli",
+    "iAB_RBC_283": "mammalian",
+    "iIT341": "ecoli",
+    "iAF692": "ecoli",
+    "iSB619": "ecoli",
+    "iNF517": "ecoli",
+    "iHN637": "ecoli",
+    "iNJ661": "ecoli",
+    "iYO844": "ecoli",
+    "iMM904": "yeast",
+    "STM_v1_0": "ecoli",
+    "iYL1228": "ecoli",
+    "iML1515": "ecoli",
+    "iJN1463": "ecoli",
 }
 
 EXTENDED_BUFFERED = frozenset(
@@ -158,6 +183,106 @@ def build_species_fec_system(
     ki = sys_obj.metadata["state_index"][key_met]
     sys_obj.x_min[ki] = float(key_x_min)
     return sys_obj, dist_rid, key_met
+
+
+def apply_gotenzymes2_to_species(
+    sys_obj: FECSystem,
+    model_id: str,
+    *,
+    default_x_mM: float | None = None,
+) -> tuple[FECSystem, dict[str, Any]]:
+    """Apply GotEnzymes2 median Km and Park/Bennett curated concentrations to a species FECSystem.
+
+    Only active substrate entries (where ``sys_obj.HA[j, i] > 0``) are updated via
+    Michaelis-Menten elasticity ``1 / (1 + x / Km)``, preserving the exact steady-state
+    residual and leaving all membrane/respiratory ``u_max`` caps untouched.
+    Uncovered metabolites default to the dynamic domain median from ``metabolite_conc_curated.csv``.
+    """
+    import pandas as pd
+
+    conc_org = SPECIES_CONC_ORGANISM.get(model_id, "ecoli")
+    conc_map = load_curated_concentrations(conc_org, include_base_ids=True)
+    fallback_x = (
+        float(default_x_mM)
+        if default_x_mM is not None
+        else load_domain_median_concentration(conc_org)
+    )
+    df_ge = load_gotenzymes2_kinetics(model_id)
+
+    rxn_idx = sys_obj.metadata.get("flux_index") or {
+        r: j for j, r in enumerate(sys_obj.flux_names)
+    }
+    met_idx = sys_obj.metadata.get("state_index") or {
+        m: i for i, m in enumerate(sys_obj.state_names)
+    }
+    n_total_sub_pairs = int(np.count_nonzero(sys_obj.HA > 0.0))
+
+    rows: list[dict[str, Any]] = []
+    applied_eps: list[float] = []
+    n_curated = 0
+
+    if not df_ge.empty and "km_mM" in df_ge.columns:
+        valid = df_ge[pd.to_numeric(df_ge["km_mM"], errors="coerce") > 0.0].copy()
+        valid["km_mM"] = valid["km_mM"].astype(float)
+        if not valid.empty:
+            grouped = (
+                valid.groupby(["reaction_id", "substrate_id"], as_index=False)["km_mM"]
+                .median()
+            )
+            seen_pairs: set[tuple[str, str]] = set()
+            for _, row in grouped.iterrows():
+                rid = str(row["reaction_id"]).strip()
+                if rid not in rxn_idx:
+                    continue
+                raw_sub = str(row["substrate_id"]).strip()
+                if raw_sub in met_idx:
+                    sub_id = raw_sub
+                else:
+                    cand = f"{strip_compartment(raw_sub)}_c"
+                    if cand in met_idx:
+                        sub_id = cand
+                    else:
+                        continue
+                j, i = rxn_idx[rid], met_idx[sub_id]
+                if sys_obj.HA[j, i] <= 0.0:
+                    continue
+                if (rid, sub_id) in seen_pairs:
+                    continue
+                seen_pairs.add((rid, sub_id))
+
+                km_med = float(row["km_mM"])
+                base_sub = strip_compartment(sub_id)
+                is_curated = (
+                    sub_id in conc_map
+                    or f"{base_sub}_c" in conc_map
+                    or base_sub in conc_map
+                )
+                x_val = lookup_concentration(sub_id, conc_map, default=fallback_x)
+                if is_curated:
+                    n_curated += 1
+                eps = float(michaelis_menten_elasticity(x_val / km_med))
+                applied_eps.append(eps)
+                rows.append(
+                    {
+                        "reaction_id": rid,
+                        "substrate_id": sub_id,
+                        "km_mM": km_med,
+                        "x_mM": x_val,
+                    }
+                )
+
+    new_sys = apply_kinetic_table(sys_obj, rows, default_x_mM=fallback_x)
+    n_applied = len(rows)
+    meta_stats: dict[str, Any] = {
+        "n_applied_pairs": n_applied,
+        "n_total_substrate_pairs": n_total_sub_pairs,
+        "coverage_frac": float(n_applied / n_total_sub_pairs) if n_total_sub_pairs > 0 else 0.0,
+        "mean_eps": float(np.mean(applied_eps)) if applied_eps else 1.0,
+        "conc_organism": conc_org,
+        "fallback_x_mM": float(fallback_x),
+        "frac_curated_conc": float(n_curated / n_applied) if n_applied > 0 else 0.0,
+    }
+    return new_sys, meta_stats
 
 
 def build_rich_reference_fluxes(model: Any, n_samples: int = 8, seed: int = 42) -> dict[str, float]:

@@ -25,7 +25,12 @@ if str(ROOT) not in sys.path:
 from openfec.cobra_adapter import build_ecoli_core_overflow, load_cobra_model
 from openfec.core import simulate_fec
 from openfec.kinetics import apply_kinetic_table, michaelis_menten_elasticity
-from openfec.plotting_track2 import plot_track2_threeway
+from openfec.phase3_extra import (
+    filter_substrate_kinetic_rows,
+    load_gotenzymes2_kinetics,
+    load_ich360_kinetics,
+)
+from openfec.plotting_track2 import plot_track2_fiveway, plot_track2_threeway
 
 _R_GRID = np.logspace(np.log10(0.2), np.log10(300.0), 10).tolist()
 _BASE_CACHE: dict[str, tuple[Any, dict[str, float]]] = {}
@@ -243,6 +248,120 @@ def _run_job(job: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def run_fiveway_track2(
+    df_kin: pd.DataFrame,
+    df_mc: pd.DataFrame | None,
+    out_dir: Path,
+    *,
+    isozyme_agg: str = "primary",
+    x_mode: str = "phys",
+    n_uncert_draws: int = 30,
+    workers: int = 1,
+    r_grid: list[float] | None = None,
+    is_synthetic: bool = False,
+) -> dict[str, Any]:
+    """Run 5-way comparison on e_coli_core: Ideal vs MC vs iCH360 Exp vs CatPred ± UQ vs GotEnzymes2."""
+    t0 = time.perf_counter()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    grid = list(r_grid) if r_grid is not None else list(_R_GRID)
+
+    base_m, v_map = _get_ref()
+    base_sys = build_ecoli_core_overflow(
+        o2_uptake_cap=12.0, atpm_shock_frac=0.8, base_model=base_m, reference_fluxes=v_map
+    )
+    v_ref_map = {r: float(base_sys.metadata["v_ref"][j]) for j, r in enumerate(base_sys.flux_names)}
+    full_rows, _ = aggregate_kinetics_table(df_kin, v_ref_map, isozyme_agg=isozyme_agg, x_mode=x_mode)
+    catpred_km_rows = filter_substrate_kinetic_rows(base_sys, [r for r in full_rows if "km_mM" in r])
+    ich_ref_rows = filter_substrate_kinetic_rows(base_sys, load_ich360_kinetics(referenced_only=True, organism="ecoli"))
+    ich_all_rows = filter_substrate_kinetic_rows(base_sys, load_ich360_kinetics(referenced_only=False, organism="ecoli"))
+    ge2_rows = filter_substrate_kinetic_rows(base_sys, load_gotenzymes2_kinetics("e_coli_core", organism="ecoli"))
+
+    jobs: list[dict[str, Any]] = []
+    for rv in grid:
+        jobs.append({"regime": "ideal_ha1", "draw_id": -1, "R_scale": rv, "rows": []})
+        jobs.append({"regime": "ich360_exp_ref", "draw_id": -1, "R_scale": rv, "rows": ich_ref_rows})
+        jobs.append({"regime": "ich360_exp_all", "draw_id": -1, "R_scale": rv, "rows": ich_all_rows})
+        jobs.append({"regime": "catpred_mean", "draw_id": -1, "R_scale": rv, "rows": catpred_km_rows})
+        jobs.append({"regime": "gotenzymes2", "draw_id": -1, "R_scale": rv, "rows": ge2_rows})
+    for d in range(n_uncert_draws):
+        drows = _sample_rows(catpred_km_rows, v_ref_map, seed=9500 + d)
+        for rv in grid:
+            jobs.append({"regime": "catpred_uq", "draw_id": d, "R_scale": rv, "rows": drows})
+
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_run_job, jobs))
+    else:
+        results = [_run_job(j) for j in jobs]
+    df_res = pd.DataFrame(results)
+    df_res.to_csv(out_dir / "track2_fiveway_metrics.csv", index=False)
+
+    # Elasticity comparison table across sources
+    elast_rows: list[dict[str, Any]] = []
+    for src_name, rlist in (
+        ("ich360_exp_ref", ich_ref_rows),
+        ("catpred_mean", catpred_km_rows),
+        ("gotenzymes2", ge2_rows),
+    ):
+        for r in rlist:
+            elast_rows.append(
+                {
+                    "source": src_name,
+                    "reaction_id": r["reaction_id"],
+                    "substrate_id": r["substrate_id"],
+                    "x_mM": float(r["x_mM"]),
+                    "km_mM": float(r["km_mM"]),
+                    "eps_mm": float(michaelis_menten_elasticity(float(r["x_mM"]) / float(r["km_mM"]))),
+                }
+            )
+    df_elast_comp = pd.DataFrame(elast_rows)
+
+    # Representative trajectories
+    r_rep = float(grid[len(grid) // 2])
+    traj_bundle: dict[str, dict[str, Any]] = {}
+    for lbl, rows in (
+        ("Ideal (HA=1)", []),
+        ("iCH360 Exp (ref)", ich_ref_rows),
+        ("CatPred Mean", catpred_km_rows),
+        ("GotEnzymes2", ge2_rows),
+    ):
+        s = build_ecoli_core_overflow(
+            o2_uptake_cap=12.0, atpm_shock_frac=0.8, base_model=base_m, reference_fluxes=v_map
+        )
+        if rows:
+            s = apply_kinetic_table(s, rows)
+        mi = s.metadata["state_index"]
+        qd = np.full(s.nx, 0.05)
+        qd[mi["atp_c"]] = 1.0
+        if "nadh_c" in mi:
+            qd[mi["nadh_c"]] = 0.3
+        out = simulate_fec(
+            s, Q=qd, R=np.full(s.nu, r_rep), t_init=-0.5, t_end=3.0, dt=0.025, T_horizon=0.5, t_disturb=0.0,
+            key_state_idx=mi["atp_c"],
+        )
+        traj_bundle[lbl] = {"t": out["t"], "atp": out["x"][mi["atp_c"], :]}
+
+    fig_path = out_dir / "track2_fiveway_pareto.png"
+    plot_track2_fiveway(df_res, df_mc, df_elast_comp, traj_bundle, fig_path, is_synthetic=is_synthetic)
+
+    summary = {
+        "mode": "fiveway",
+        "synthetic": bool(is_synthetic),
+        "n_applied_pairs": {
+            "ich360_exp_ref": len(ich_ref_rows),
+            "ich360_exp_all": len(ich_all_rows),
+            "catpred_mean": len(catpred_km_rows),
+            "gotenzymes2": len(ge2_rows),
+        },
+        "converged_rate": float(df_res["converged"].mean()),
+        "total_jobs": int(len(df_res)),
+        "elapsed_sec": round(time.perf_counter() - t0, 2),
+        "figure": str(fig_path),
+    }
+    (out_dir / "track2_fiveway_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Bridge CatPred kinetics CSV into OpenFEC-Bench")
     p.add_argument("--kinetics-csv", type=Path, default=ROOT / "results" / "track2" / "ecoli_core_catpred_kinetics.csv")
@@ -253,6 +372,7 @@ def main() -> None:
     p.add_argument("--n-uncert-draws", type=int, default=30)
     p.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     p.add_argument("--dry-run-synthetic", action="store_true")
+    p.add_argument("--fiveway", action="store_true", help="Run 5-way comparison (Ideal vs MC vs iCH360 Exp vs CatPred ± UQ vs GotEnzymes2)")
     args = p.parse_args()
 
     out_dir = args.out_dir or (ROOT / "results" / ("track2_dryrun" if args.dry_run_synthetic else "track2"))
@@ -262,6 +382,24 @@ def main() -> None:
         df_kin.to_csv(out_dir / "synthetic_kinetics_input.csv", index=False)
     else:
         df_kin = pd.read_csv(args.kinetics_csv)
+
+    if args.fiveway:
+        df_mc = pd.read_csv(args.mc_csv) if args.mc_csv.exists() else None
+        summary = run_fiveway_track2(
+            df_kin,
+            df_mc,
+            out_dir,
+            isozyme_agg=args.isozyme_agg,
+            x_mode=args.x_mode,
+            n_uncert_draws=args.n_uncert_draws,
+            workers=args.workers,
+            is_synthetic=args.dry_run_synthetic,
+        )
+        print(
+            f"[Track2 Five-Way] Done in {summary['elapsed_sec']}s | conv={summary['converged_rate']*100:.1f}% | jobs={summary['total_jobs']}",
+            flush=True,
+        )
+        return
 
     base_m, v_map = _get_ref()
     base_sys = build_ecoli_core_overflow(o2_uptake_cap=12.0, atpm_shock_frac=0.8, base_model=base_m, reference_fluxes=v_map)

@@ -128,3 +128,99 @@ def plot_phase3_cobrak_threeway(df_ck: pd.DataFrame, out_path: str | Path) -> No
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(out_path, dpi=160)
     plt.close(fig)
+
+
+def plot_phase3_cross_species_dual(df_dual: pd.DataFrame, out_path: str | Path) -> None:
+    """Plot dual-track comparison: Topology (HA=1) vs GotEnzymes2 + Park/Bennett across BiGG species."""
+    fig, axes = plt.subplots(1, 3, figsize=(16.0, 5.2))
+    ok = df_dual[df_dual["converged"] == True].copy()
+
+    if ok.empty or "kinetics_mode" not in ok.columns:
+        for ax in axes:
+            ax.text(0.5, 0.5, "No converged dual-track data", ha="center", va="center")
+        fig.savefig(out_path, dpi=160)
+        plt.close(fig)
+        return
+
+    grp = (
+        ok.groupby(["model_id", "kinetics_mode"])
+        .agg(
+            eff_med=("control_effort", "median"),
+            und_med=("key_undershoot", "median"),
+            mean_eps=("mean_eps", "first"),
+            conc_organism=("conc_organism", "first"),
+            nv=("nv", "first"),
+        )
+        .reset_index()
+    )
+    piv_eff = grp.pivot(index="model_id", columns="kinetics_mode", values="eff_med")
+    piv_und = grp.pivot(index="model_id", columns="kinetics_mode", values="und_med")
+    order = (
+        piv_eff["topology"].sort_values().index.tolist()
+        if "topology" in piv_eff.columns
+        else piv_eff.index.tolist()
+    )
+    y = np.arange(len(order))
+    h = 0.36
+
+    # Panel A: Median Control Effort
+    ax = axes[0]
+    if "topology" in piv_eff.columns:
+        ax.barh(y - h / 2, [piv_eff.loc[m, "topology"] for m in order], height=h, color="#2b83ba", alpha=0.85, label="Topology (HA=1)")
+    if "gotenzymes2" in piv_eff.columns:
+        ax.barh(y + h / 2, [piv_eff.loc[m, "gotenzymes2"] for m in order], height=h, color="#d7191c", alpha=0.85, label="GotEnzymes2 + Park/Bennett")
+    ax.set_yticks(y)
+    ax.set_yticklabels(order, fontsize=8.0)
+    ax.set_xscale("log")
+    ax.set_xlabel("Median Control Effort")
+    ax.set_title("A. Control Effort: Topology vs GotEnzymes2")
+    ax.grid(axis="x", alpha=0.25)
+    ax.legend(fontsize=8.0, frameon=True)
+
+    # Panel B: Median Key-State Undershoot
+    ax = axes[1]
+    if "topology" in piv_und.columns:
+        ax.barh(y - h / 2, [piv_und.loc[m, "topology"] for m in order], height=h, color="#2b83ba", alpha=0.85, label="Topology (HA=1)")
+    if "gotenzymes2" in piv_und.columns:
+        ax.barh(y + h / 2, [piv_und.loc[m, "gotenzymes2"] for m in order], height=h, color="#d7191c", alpha=0.85, label="GotEnzymes2 + Park/Bennett")
+    ax.set_yticks(y)
+    ax.set_yticklabels(order, fontsize=8.0)
+    ax.set_xlabel("Median Key-State Undershoot (1 - x_min)")
+    ax.set_title("B. Dynamic Fragility Shift")
+    ax.grid(axis="x", alpha=0.25)
+    ax.legend(fontsize=8.0, frameon=True)
+
+    # Panel C: Effort Ratio vs Mean Substrate Elasticity
+    ax = axes[2]
+    ge = grp[grp["kinetics_mode"] == "gotenzymes2"].set_index("model_id")
+    org_colors = {"ecoli": "#1b9e77", "yeast": "#7570b3", "mammalian": "#e7298a"}
+    if "topology" in piv_eff.columns and "gotenzymes2" in piv_eff.columns:
+        plotted_orgs: set[str] = set()
+        for mid in order:
+            if mid not in ge.index:
+                continue
+            t_val = piv_eff.loc[mid, "topology"]
+            g_val = piv_eff.loc[mid, "gotenzymes2"]
+            if pd.isna(t_val) or pd.isna(g_val) or t_val <= 0:
+                continue
+            ratio = float(g_val / t_val)
+            eps = float(ge.loc[mid, "mean_eps"])
+            org = str(ge.loc[mid, "conc_organism"])
+            col = org_colors.get(org, "#333333")
+            lbl = org if org not in plotted_orgs else None
+            plotted_orgs.add(org)
+            ax.scatter(eps, ratio, s=55, color=col, edgecolors="#222222", lw=0.7, label=lbl, zorder=3)
+            ax.annotate(mid, (eps, ratio), xytext=(4, 3), textcoords="offset points", fontsize=7.2)
+    ax.axhline(1.0, color="#666666", ls="--", lw=1.0)
+    ax.margins(x=0.22, y=0.12)
+    ax.set_xlabel("Mean Applied MM Elasticity (eps)")
+    ax.set_ylabel("Effort Ratio (GotEnzymes2 / Topology)")
+    ax.set_title("C. Kinetic Saturation Effect by Organism")
+    ax.grid(alpha=0.25)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(title="Conc. Organism", fontsize=7.8, title_fontsize=8.0, frameon=True)
+
+    fig.suptitle("Phase 3 Cross-Species Dual-Track: Topology vs GotEnzymes2 + Park/Bennett", fontsize=12.2)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(out_path, dpi=160)
+    plt.close(fig)

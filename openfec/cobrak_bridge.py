@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
+import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -10,16 +13,52 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linprog
 
-from .cobra_adapter import build_ecoli_core_overflow, load_cobra_model, solve_cobra_pfba_baseline
+from .cobra_adapter import (
+    DEFAULT_BUFFERED_METABOLITES,
+    build_ecoli_core_overflow,
+    from_cobra,
+    load_cobra_model,
+    solve_cobra_pfba_baseline,
+)
 from .core import simulate_fec
-from .kinetics import apply_kinetic_table
+from .external_data import (
+    ICH360_COBRAK_JSON,
+    ICH360_KINETICS_CSV,
+    ICH360_MODEL_JSON,
+    load_curated_concentrations,
+    load_domain_median_concentration,
+    load_ich360_kinetics,
+    lookup_concentration,
+)
+from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_KINETICS_CSV = ROOT / "results" / "track2" / "ecoli_core_catpred_kinetics.csv"
 
+_ICH360_BUFFERED = frozenset(
+    set(DEFAULT_BUFFERED_METABOLITES)
+    | {
+        "h_p", "h2o_p", "o2_p", "co2_p", "pi_p", "nh4_p",
+        "h_e", "h2o_e", "o2_e", "co2_e", "pi_e", "nh4_e",
+        "na1_c", "k_c", "cl_c", "ca2_c", "mg2_c", "fe2_c", "fe3_c",
+        "mn2_c", "zn2_c", "cu2_c", "ppi_c", "so4_c", "h2o2_c", "hco3_c",
+    }
+)
+
 
 def has_native_cobrak() -> bool:
     return importlib.util.find_spec("cobrak") is not None
+
+
+def has_native_ipopt() -> bool:
+    if shutil.which("ipopt") is not None:
+        return True
+    try:
+        from pyomo.environ import SolverFactory
+
+        return bool(SolverFactory("ipopt").available(exception_flag=False))
+    except Exception:
+        return False
 
 
 def _load_ecoli_enzyme_params(kinetics_csv: Path | None = None) -> tuple[dict[str, dict[str, float]], list[dict[str, Any]]]:
@@ -61,6 +100,11 @@ def _solve_ec_lp_scipy(
     *,
     e_pool_g_gdw: float = 0.25,
     sat_factors: dict[str, float] | None = None,
+    objective_id: str = "Biomass_Ecoli_core",
+    ackr_id: str = "ACKr",
+    o2_id: str = "EX_o2_e",
+    per_rxn_dir: dict[tuple[str, str], dict[str, float]] | None = None,
+    sat_factors_dir: dict[tuple[str, str], float] | None = None,
 ) -> dict[str, Any]:
     """Solve sMOMENT/COBRA-k-style enzyme-constrained FBA via SciPy HiGHS LP.
 
@@ -86,33 +130,177 @@ def _solve_ec_lp_scipy(
         lb, ub = float(r.lower_bound), float(r.upper_bound)
         bounds_fwd.append((max(0.0, lb), max(0.0, ub)))
         bounds_rev.append((max(0.0, -ub), max(0.0, -lb)))
-        if r.id == "Biomass_Ecoli_core":
+        if r.id == objective_id:
             c[j] = -1.0
-        if r.id in per_rxn:
-            ep = per_rxn[r.id]
-            sat = float(sat_factors.get(r.id, 1.0)) if sat_factors else 1.0
-            cost = ep["mw_kda"] / max(ep["kcat_h1"] * max(sat, 0.05), 1e-3)
-            e_row[j] = cost
-            e_row[n_r + j] = cost
+        for col_idx, d_tag in ((j, "fw"), (n_r + j, "bw")):
+            ep = None
+            if per_rxn_dir is not None:
+                ep = per_rxn_dir.get((r.id, d_tag)) or per_rxn_dir.get((r.id, "fw"))
+            elif r.id in per_rxn:
+                ep = per_rxn[r.id]
+            if ep is not None:
+                if sat_factors_dir is not None:
+                    sat = float(sat_factors_dir.get((r.id, d_tag), sat_factors_dir.get((r.id, "fw"), 1.0)))
+                elif sat_factors is not None:
+                    sat = float(sat_factors.get(r.id, 1.0))
+                else:
+                    sat = 1.0
+                e_row[col_idx] = ep["mw_kda"] / max(ep["kcat_h1"] * max(sat, 0.05), 1e-3)
 
     bounds = bounds_fwd + bounds_rev
-
     A_ub = e_row[None, :]
     b_ub = np.array([float(e_pool_g_gdw)], dtype=float)
     res = linprog(c=c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=np.zeros(n_m), bounds=bounds, method="highs")
     if not res.success:
-        return {"status": "infeasible", "biomass": float("nan"), "ackr": float("nan"), "e_pool_used": float("nan")}
+        return {
+            "status": "infeasible",
+            "biomass": float("nan"),
+            "ackr": float("nan"),
+            "o2": float("nan"),
+            "e_pool_used": float("nan"),
+            "e_pool_frac": float("nan"),
+        }
     x = res.x
     v_net = {r.id: float(x[j] - x[n_r + j]) for j, r in enumerate(rxns)}
     e_used = float(e_row @ x)
     return {
         "status": "optimal",
-        "biomass": v_net.get("Biomass_Ecoli_core", 0.0),
-        "ackr": abs(v_net.get("ACKr", 0.0)),
-        "o2": abs(v_net.get("EX_o2_e", 0.0)),
+        "biomass": v_net.get(objective_id, 0.0),
+        "ackr": abs(v_net.get(ackr_id, 0.0)),
+        "o2": abs(v_net.get(o2_id, 0.0)),
         "e_pool_used": e_used,
         "e_pool_frac": e_used / max(e_pool_g_gdw, 1e-9),
         "fluxes": v_net,
+    }
+
+
+def _extract_cobrak_ackr(sol: dict[str, Any], ackr_fw: str, ackr_bw: str | None = None) -> float:
+    v_fw = float(sol.get(ackr_fw, 0.0)) if ackr_fw in sol else 0.0
+    v_bw = float(sol.get(ackr_bw, 0.0)) if (ackr_bw and ackr_bw in sol) else 0.0
+    if ackr_fw not in sol and not (ackr_bw and ackr_bw in sol):
+        return float("nan")
+    return abs(v_fw - v_bw)
+
+
+def _run_native_cobrak_lp_and_nlp(
+    ck_model: Any,
+    *,
+    objective_id: str,
+    ackr_fw: str,
+    ackr_bw: str | None,
+    e_pool_g_gdw: float,
+) -> dict[str, Any] | None:
+    """Run native COBRA-k enzyme LP and true nonlinear NLP (with_kappa=True, with_gamma if dG0)."""
+    from cobrak.lps import perform_lp_optimization
+    from cobrak.standard_solvers import GLPK, HIGHS
+
+    lp_opt = None
+    used_lp_solver = None
+    for lp_solver in (HIGHS, GLPK):
+        try:
+            cand = perform_lp_optimization(
+                cobrak_model=ck_model,
+                objective_target=objective_id,
+                objective_sense=+1,
+                with_enzyme_constraints=True,
+                with_thermodynamic_constraints=False,
+                solver=lp_solver,
+            )
+            if cand and cand.get("all_ok", True) and objective_id in cand:
+                lp_opt = cand
+                used_lp_solver = lp_solver
+                break
+        except Exception:
+            continue
+    if lp_opt is None:
+        return None
+
+    lp_bio = float(lp_opt.get(objective_id, float("nan")))
+    nlp_bio = float("nan")
+    nlp_status = "ipopt_unavailable" if not has_native_ipopt() else "not_run"
+    backend_tag = "cobrak_native_lp"
+    best_sol = lp_opt
+
+    if np.isfinite(lp_bio) and lp_bio > 1e-6 and has_native_ipopt():
+        from cobrak.nlps import perform_nlp_irreversible_optimization_with_active_reacs_only
+        from cobrak.standard_solvers import IPOPT
+
+        has_dg0 = any(getattr(r, "dG0", None) is not None for r in ck_model.reactions.values())
+        gamma_attempts = (True, False) if has_dg0 else (False,)
+        base_v_dict: dict[str, tuple[float, float]] = {
+            r_id: (0.0, max(1.0, abs(float(val)) * 2.0))
+            for r_id, val in lp_opt.items()
+            if r_id in ck_model.reactions
+        }
+        for m_id, met in ck_model.metabolites.items():
+            lo = getattr(met, "log_min_conc", None)
+            hi = getattr(met, "log_max_conc", None)
+            if lo is not None and hi is not None:
+                base_v_dict[f"x_{m_id}"] = (float(lo), float(hi))
+
+        nlp_status = "failed"
+        for use_gamma in gamma_attempts:
+            seed_opt = lp_opt
+            v_dict = dict(base_v_dict)
+            if use_gamma and used_lp_solver is not None:
+                try:
+                    t_opt = perform_lp_optimization(
+                        cobrak_model=ck_model,
+                        objective_target=objective_id,
+                        objective_sense=+1,
+                        with_enzyme_constraints=True,
+                        with_thermodynamic_constraints=True,
+                        solver=used_lp_solver,
+                    )
+                    if t_opt and t_opt.get("all_ok", True) and float(t_opt.get(objective_id, 0.0)) > 1e-6:
+                        seed_opt = t_opt
+                except Exception:
+                    pass
+                try:
+                    from cobrak.lps import perform_lp_variability_analysis
+
+                    va = perform_lp_variability_analysis(
+                        cobrak_model=ck_model,
+                        with_enzyme_constraints=True,
+                        with_thermodynamic_constraints=True,
+                        solver=used_lp_solver,
+                    )
+                    if va:
+                        v_dict = va
+                except Exception:
+                    pass
+            try:
+                nlp_opt = perform_nlp_irreversible_optimization_with_active_reacs_only(
+                    cobrak_model=ck_model,
+                    objective_target=objective_id,
+                    objective_sense=+1,
+                    optimization_dict=seed_opt,
+                    variability_dict=v_dict,
+                    with_kappa=True,
+                    with_gamma=use_gamma,
+                    solver=IPOPT,
+                )
+                val = float(nlp_opt.get(objective_id, float("nan"))) if nlp_opt else float("nan")
+                if nlp_opt and nlp_opt.get("all_ok", True) and np.isfinite(val) and val > 1e-6:
+                    nlp_bio = val
+                    nlp_status = "optimal_kappa_gamma" if use_gamma else "optimal_kappa"
+                    backend_tag = "cobrak_native_nlp"
+                    best_sol = nlp_opt
+                    break
+            except Exception:
+                continue
+
+    prot_used = float(best_sol.get("prot_pool_delivery", float("nan")))
+    e_frac = prot_used / max(float(e_pool_g_gdw), 1e-9) if np.isfinite(prot_used) else float("nan")
+    return {
+        "backend": backend_tag,
+        "status": "optimal",
+        "lp_biomass": lp_bio,
+        "nlp_biomass": nlp_bio,
+        "nlp_status": nlp_status,
+        "biomass": nlp_bio if (np.isfinite(nlp_bio) and nlp_bio > 0.0) else lp_bio,
+        "ackr": _extract_cobrak_ackr(best_sol, ackr_fw, ackr_bw),
+        "e_pool_frac": e_frac,
     }
 
 
@@ -122,13 +310,11 @@ def _solve_cobrak_native_or_fallback(
     fec_rows: list[dict[str, Any]],
     *,
     e_pool_g_gdw: float = 0.25,
+    dg0_by_rxn: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Run native COBRA-k if installed; otherwise exact SciPy ecLP + MM-saturation proxy."""
+    """Run native COBRA-k LP + nonlinear NLP if installed; otherwise SciPy ecLP + ecMM."""
     if has_native_cobrak():
-        # Native klamt-lab/COBRA-k path (used on GCP Linux Python 3.11+ venv with IPOPT/HiGHS)
         from cobrak.dataclasses import Enzyme, EnzymeReactionData, Metabolite, Model, Reaction
-        from cobrak.lps import perform_lp_optimization
-        from cobrak.standard_solvers import GLPK, HIGHS
 
         mets = {m.id: Metabolite(name=m.name) for m in model.metabolites}
         enzymes: dict[str, Enzyme] = {}
@@ -138,8 +324,9 @@ def _solve_cobrak_native_or_fallback(
             km_by_rxn.setdefault(row["reaction_id"], {})[row["substrate_id"]] = float(row["km_mM"]) * 1e-3  # M
         for r in model.reactions:
             stoich = {m.id: float(c) for m, c in r.metabolites.items()}
+            lb, ub = float(r.lower_bound), float(r.upper_bound)
             erd = None
-            if r.id in per_rxn and r.lower_bound >= 0.0:
+            if r.id in per_rxn:
                 eid = f"E_{r.id}"
                 enzymes[eid] = Enzyme(molecular_weight=per_rxn[r.id]["mw_kda"])
                 erd = EnzymeReactionData(
@@ -147,65 +334,38 @@ def _solve_cobrak_native_or_fallback(
                     k_cat=per_rxn[r.id]["kcat_h1"],
                     k_ms=km_by_rxn.get(r.id, {}),
                 )
-            reactions[r.id] = Reaction(
-                stoichiometries=stoich,
-                min_flux=float(r.lower_bound),
-                max_flux=float(r.upper_bound),
-                enzyme_reaction_data=erd,
-            )
+            dg0 = float(dg0_by_rxn[r.id]) if (dg0_by_rxn and r.id in dg0_by_rxn) else None
+            if ub > 0.0 or lb >= 0.0:
+                reactions[r.id] = Reaction(
+                    stoichiometries=stoich,
+                    min_flux=max(0.0, lb),
+                    max_flux=max(0.0, ub),
+                    dG0=dg0,
+                    enzyme_reaction_data=erd,
+                )
+            if lb < 0.0:
+                reactions[f"{r.id}_rev"] = Reaction(
+                    stoichiometries={mid: -val for mid, val in stoich.items()},
+                    min_flux=max(0.0, -ub),
+                    max_flux=max(0.0, -lb),
+                    dG0=(-dg0 if dg0 is not None else None),
+                    enzyme_reaction_data=erd,
+                )
         ck_model = Model(
             metabolites=mets,
             reactions=reactions,
             enzymes=enzymes,
             max_prot_pool=float(e_pool_g_gdw),
         )
-        opt = None
-        for lp_solver in (HIGHS, GLPK):
-            try:
-                opt = perform_lp_optimization(
-                    cobrak_model=ck_model,
-                    objective_target="Biomass_Ecoli_core",
-                    objective_sense=+1,
-                    with_enzyme_constraints=True,
-                    with_thermodynamic_constraints=False,
-                    solver=lp_solver,
-                )
-                break
-            except Exception:
-                opt = None
-        if opt is not None:
-            lp_bio = float(opt.get("Biomass_Ecoli_core", float("nan")))
-            nlp_bio = lp_bio
-            backend_tag = "cobrak_native_lp"
-            if lp_bio > 1e-6:
-                try:
-                    from cobrak.nlps import perform_nlp_irreversible_optimization_with_active_reacs_only
-                    from cobrak.standard_solvers import IPOPT
-
-                    v_dict = {r_id: (0.0, max(1.0, abs(val) * 2.0)) for r_id, val in opt.items() if r_id in ck_model.reactions}
-                    nlp_opt = perform_nlp_irreversible_optimization_with_active_reacs_only(
-                        cobrak_model=ck_model,
-                        objective_target="Biomass_Ecoli_core",
-                        objective_sense=+1,
-                        optimization_dict=opt,
-                        variability_dict=v_dict,
-                        with_kappa=True,
-                        with_gamma=False,
-                        solver=IPOPT,
-                    )
-                    if nlp_opt and "Biomass_Ecoli_core" in nlp_opt:
-                        nlp_bio = float(nlp_opt["Biomass_Ecoli_core"])
-                        backend_tag = "cobrak_native_nlp"
-                except Exception:
-                    pass
-            return {
-                "backend": backend_tag,
-                "status": "optimal",
-                "lp_biomass": lp_bio,
-                "biomass": nlp_bio,
-                "ackr": abs(float(opt.get("ACKr", float("nan")))),
-                "e_pool_frac": float("nan"),
-            }
+        native_res = _run_native_cobrak_lp_and_nlp(
+            ck_model,
+            objective_id="Biomass_Ecoli_core",
+            ackr_fw="ACKr",
+            ackr_bw="ACKr_rev",
+            e_pool_g_gdw=e_pool_g_gdw,
+        )
+        if native_res is not None:
+            return native_res
 
     # Exact Michaelis-Menten saturation proxy: kappa_j = prod_i (x_i / (x_i + Km_ij))
     sat_factors: dict[str, float] = {}
@@ -224,6 +384,9 @@ def _solve_cobrak_native_or_fallback(
         "eclp_status": eclp["status"],
         "eclp_biomass": eclp["biomass"],
         "eclp_ackr": eclp["ackr"],
+        "lp_biomass": eclp["biomass"],
+        "nlp_biomass": ecmm["biomass"],
+        "nlp_status": "scipy_ecmm_proxy" if ecmm["status"] == "optimal" else "infeasible",
         "status": ecmm["status"],
         "biomass": ecmm["biomass"],
         "ackr": ecmm["ackr"],
@@ -243,7 +406,7 @@ def run_three_generation_point(
     T_horizon: float = 0.5,
     kinetics_csv: Path | None = None,
 ) -> dict[str, Any]:
-    """Compare Gen 1 (COBRApy pFBA) vs Gen 2 (COBRA-k ecLP/MM) vs Gen 3 (FEC-MPC + CatPred)."""
+    """Compare Gen 1 (COBRApy pFBA) vs Gen 2 (COBRA-k ecLP/NLP) vs Gen 3 (FEC-MPC + CatPred)."""
     per_rxn, fec_rows = _load_ecoli_enzyme_params(kinetics_csv)
 
     # Gen 1: Static pFBA
@@ -280,6 +443,9 @@ def run_three_generation_point(
         "pfba_ackr": abs(float(pfba_res["post"].get("ACKr", float("nan")))),
         "cobrak_backend": ck_res["backend"],
         "cobrak_status": ck_res["status"],
+        "cobrak_lp_biomass": float(ck_res.get("lp_biomass", ck_res.get("eclp_biomass", float("nan")))),
+        "cobrak_nlp_biomass": float(ck_res.get("nlp_biomass", float("nan"))),
+        "cobrak_nlp_status": str(ck_res.get("nlp_status", "unknown")),
         "cobrak_biomass": float(ck_res["biomass"]),
         "cobrak_ackr": float(ck_res["ackr"]),
         "cobrak_e_pool_frac": float(ck_res.get("e_pool_frac", float("nan"))),
@@ -290,3 +456,322 @@ def run_three_generation_point(
         "fec_settling_time": float(fm["settling_time_2pct"]),
         "fec_max_slack": float(fm["max_slack"]),
     }
+
+
+_ICH360_CACHE: dict[str, Any] = {}
+
+
+def _load_ich360_bundle(
+    *,
+    model_json: Path | None = None,
+    cobrak_json: Path | None = None,
+    kinetics_csv: Path | None = None,
+) -> dict[str, Any]:
+    """Load and cache iCH360 COBRApy model, canonical max_prot_pool, kinetics, and E. coli concs."""
+    m_path = Path(model_json) if model_json is not None else ICH360_MODEL_JSON
+    ck_path = Path(cobrak_json) if cobrak_json is not None else ICH360_COBRAK_JSON
+    k_path = Path(kinetics_csv) if kinetics_csv is not None else ICH360_KINETICS_CSV
+    cache_key = f"{m_path}|{ck_path}|{k_path}"
+    if cache_key in _ICH360_CACHE:
+        return _ICH360_CACHE[cache_key]
+
+    base_model = load_cobra_model(m_path)
+    ck_raw = json.loads(ck_path.read_text(encoding="utf-8"))
+    max_prot_pool = float(ck_raw["max_prot_pool"])
+    conc_map = load_curated_concentrations("ecoli", include_base_ids=True)
+    df_k = load_ich360_kinetics(k_path)
+
+    per_rxn_dir: dict[tuple[str, str], dict[str, float]] = {}
+    kms_dir: dict[tuple[str, str], dict[str, float]] = {}
+    for rid, g in df_k.groupby("reaction_id"):
+        rid_s = str(rid)
+        if rid_s.endswith("_bw"):
+            base_id, d_tag = rid_s[:-3], "bw"
+        elif rid_s.endswith("_fw"):
+            base_id, d_tag = rid_s[:-3], "fw"
+        else:
+            base_id, d_tag = rid_s, "fw"
+        kcat_s1 = float(g["kcat_s1"].dropna().mean()) if g["kcat_s1"].notna().any() else 50.0
+        mw_kda = float(g["mw_kda"].dropna().mean()) if g["mw_kda"].notna().any() else 45.0
+        per_rxn_dir[(base_id, d_tag)] = {
+            "kcat_s1": max(1e-4, kcat_s1),
+            "kcat_h1": max(1e-4, kcat_s1) * 3600.0,
+            "mw_kda": max(1.0, mw_kda),
+        }
+        d_kms: dict[str, float] = {}
+        for _, r in g.iterrows():
+            if pd.notna(r.get("km_mM")) and pd.notna(r.get("substrate_id")) and float(r["km_mM"]) > 0.0:
+                d_kms[str(r["substrate_id"])] = float(r["km_mM"])
+        kms_dir[(base_id, d_tag)] = d_kms
+
+    bundle = {
+        "base_model": base_model,
+        "cobrak_json": ck_path,
+        "max_prot_pool": max_prot_pool,
+        "conc_map": conc_map,
+        "per_rxn_dir": per_rxn_dir,
+        "kms_dir": kms_dir,
+    }
+    _ICH360_CACHE[cache_key] = bundle
+    return bundle
+
+
+def _solve_ich360_cobrak_native_or_fallback(
+    m_post: Any,
+    bundle: dict[str, Any],
+    *,
+    o2_cap: float,
+    atpm_post: float,
+    glc_cap: float = 10.0,
+) -> dict[str, Any]:
+    """Run Gen 2a/2b on iCH360: native COBRA-k LP + NLP+Thermo if installed, else SciPy ecLP/ecMM."""
+    e_pool = float(bundle["max_prot_pool"])
+    if has_native_cobrak():
+        try:
+            from cobrak.dataclasses import Model
+
+            ck_path = Path(bundle["cobrak_json"])
+            try:
+                from cobrak.io import json_load
+
+                ck_model = json_load(str(ck_path), Model)
+            except Exception:
+                ck_model = Model.model_validate(json.loads(ck_path.read_text(encoding="utf-8")))
+            ck_model.max_prot_pool = e_pool
+            if "EX_o2_e_bw" in ck_model.reactions:
+                ck_model.reactions["EX_o2_e_bw"].max_flux = abs(float(o2_cap))
+            if "EX_glc__D_e_bw" in ck_model.reactions:
+                ck_model.reactions["EX_glc__D_e_bw"].max_flux = abs(float(glc_cap))
+            if "ATPM_fw" in ck_model.reactions:
+                ck_model.reactions["ATPM_fw"].min_flux = float(atpm_post)
+            native_res = _run_native_cobrak_lp_and_nlp(
+                ck_model,
+                objective_id="Biomass_fw",
+                ackr_fw="ACKr_fw",
+                ackr_bw="ACKr_bw",
+                e_pool_g_gdw=e_pool,
+            )
+            if native_res is not None:
+                return native_res
+        except Exception:
+            pass
+
+    conc_map = bundle["conc_map"]
+    fallback_x = load_domain_median_concentration("ecoli")
+    per_rxn_dir = bundle["per_rxn_dir"]
+    kms_dir = bundle["kms_dir"]
+    sat_dir: dict[tuple[str, str], float] = {}
+    for r in m_post.reactions:
+        for d_tag in ("fw", "bw"):
+            d_kms = kms_dir.get((r.id, d_tag)) or kms_dir.get((r.id, "fw")) or {}
+            if not d_kms:
+                continue
+            sats: list[float] = []
+            for met, coeff in r.metabolites.items():
+                is_sub = (coeff < 0.0) if d_tag == "fw" else (coeff > 0.0)
+                if is_sub and met.id in d_kms:
+                    x_val = lookup_concentration(met.id, conc_map, default=fallback_x)
+                    sats.append(x_val / (x_val + max(d_kms[met.id], 1e-6)))
+            if sats:
+                sat_dir[(r.id, d_tag)] = float(np.clip(np.prod(sats), 0.08, 1.0))
+
+    eclp = _solve_ec_lp_scipy(
+        m_post,
+        {},
+        e_pool_g_gdw=e_pool,
+        objective_id="Biomass",
+        ackr_id="ACKr",
+        o2_id="EX_o2_e",
+        per_rxn_dir=per_rxn_dir,
+        sat_factors_dir=None,
+    )
+    ecmm = _solve_ec_lp_scipy(
+        m_post,
+        {},
+        e_pool_g_gdw=e_pool,
+        objective_id="Biomass",
+        ackr_id="ACKr",
+        o2_id="EX_o2_e",
+        per_rxn_dir=per_rxn_dir,
+        sat_factors_dir=sat_dir,
+    )
+    return {
+        "backend": "scipy_ecmm_fallback",
+        "status": ecmm["status"],
+        "lp_biomass": eclp["biomass"],
+        "nlp_biomass": ecmm["biomass"],
+        "nlp_status": "scipy_ecmm_proxy" if ecmm["status"] == "optimal" else "infeasible",
+        "biomass": ecmm["biomass"],
+        "ackr": ecmm["ackr"],
+        "e_pool_frac": ecmm.get("e_pool_frac", float("nan")),
+    }
+
+
+def run_ich360_three_generation_point(
+    o2_cap: float,
+    atpm_shock_frac: float,
+    *,
+    R_scale: float = 11.6,
+    dt: float = 0.05,
+    t_init: float = -0.2,
+    t_end: float = 1.8,
+    T_horizon: float = 0.35,
+) -> dict[str, Any]:
+    """Compare Gen 1 (COBRApy pFBA) vs Gen 2 (iCH360 COBRA-k LP/NLP) vs Gen 3 (FEC-MPC) on iCH360."""
+    from cobra.flux_analysis import pfba
+
+    glc_cap = 10.0
+    bundle = _load_ich360_bundle()
+    e_pool = float(bundle["max_prot_pool"])
+
+    # Gen 1: COBRApy pFBA on iCH360 (pre- and post-shock)
+    m_pre = bundle["base_model"].copy()
+    m_pre.reactions.EX_o2_e.lower_bound = -abs(float(o2_cap))
+    m_pre.reactions.EX_glc__D_e.lower_bound = -glc_cap
+    atpm_base = float(m_pre.reactions.ATPM.lower_bound)
+    sol_pre = pfba(m_pre)
+    if sol_pre.status != "optimal":
+        raise RuntimeError(f"iCH360 pre-shock pFBA failed (o2_cap={o2_cap}): {sol_pre.status}")
+    v_pre = {r.id: float(sol_pre.fluxes[r.id]) for r in m_pre.reactions}
+
+    atpm_post = atpm_base * (1.0 + float(atpm_shock_frac))
+    m_post = m_pre.copy()
+    m_post.reactions.ATPM.lower_bound = atpm_post
+    sol_post = pfba(m_post)
+    pfba_ok = sol_post.status == "optimal"
+
+    # Gen 2a/2b: COBRA-k LP and nonlinear NLP+Thermo (or SciPy ecLP/ecMM proxy on Windows)
+    ck_res = _solve_ich360_cobrak_native_or_fallback(
+        m_post, bundle, o2_cap=o2_cap, atpm_post=atpm_post, glc_cap=glc_cap
+    )
+
+    # Gen 3: Dynamic FEC-MPC (implicit_euler) built from iCH360 via from_cobra
+    active_ex = [
+        r
+        for r in m_pre.reactions
+        if (getattr(r, "boundary", False) or r.id.startswith("EX_")) and abs(v_pre[r.id]) > 1e-6
+    ]
+    ex_mets = {met.id for r in active_ex for met in r.metabolites}
+    u_max_ov: dict[str, float] = {}
+    if abs(v_pre.get("EX_o2_e", 0.0)) >= 0.99 * abs(float(o2_cap)):
+        for rid in ("CYTBO3_4pp", "CYTBDpp", "CYTBD2pp", "O2tpp", "O2tex", "NADH16pp"):
+            if abs(v_pre.get(rid, 0.0)) > 1e-6:
+                u_max_ov[rid] = 0.5 * 1.02
+    if abs(v_pre.get("EX_glc__D_e", 0.0)) >= 0.99 * glc_cap:
+        for rid in ("GLCptspp", "GLCtex_copy1", "GLCtex_copy2"):
+            if abs(v_pre.get(rid, 0.0)) > 1e-6:
+                u_max_ov[rid] = 0.5 * 1.02
+
+    sys_obj = from_cobra(
+        m_pre,
+        name=f"iCH360 (O2<={o2_cap:g}, ATPM+{atpm_shock_frac * 100:.0f}%)",
+        disturbance_reactions=("ATPM",),
+        disturbance_step=float(atpm_shock_frac),
+        reference_fluxes=v_pre,
+        buffered_metabolites=_ICH360_BUFFERED | ex_mets,
+        u_max_overrides=u_max_ov,
+        x_min_overrides={"atp_c": 0.6},
+    )
+
+    # Apply iCH360 experimental Km + Park/Bennett curated E. coli concentrations
+    conc_map = bundle["conc_map"]
+    fallback_x = load_domain_median_concentration("ecoli")
+    kms_dir = bundle["kms_dir"]
+    HA_new = sys_obj.HA.copy()
+    flipped = set(sys_obj.metadata["flipped_reactions"])
+    n_km_applied = 0
+    for j, rid in enumerate(sys_obj.flux_names):
+        d_tag = "bw" if rid in flipped else "fw"
+        d_kms = kms_dir.get((rid, d_tag)) or kms_dir.get((rid, "fw")) or {}
+        if not d_kms:
+            continue
+        for i, mid in enumerate(sys_obj.state_names):
+            if HA_new[j, i] > 0.0 and mid in d_kms:
+                x_val = lookup_concentration(mid, conc_map, default=fallback_x)
+                HA_new[j, i] = float(michaelis_menten_elasticity(x_val / d_kms[mid]))
+                n_km_applied += 1
+    sys_obj = dataclasses.replace(sys_obj, HA=HA_new)
+
+    mi = sys_obj.metadata["state_index"]
+    q_diag = np.full(sys_obj.nx, 0.05, dtype=float)
+    q_diag[mi["atp_c"]] = 1.0
+    if "nadh_c" in mi:
+        q_diag[mi["nadh_c"]] = 0.3
+    fec_out = simulate_fec(
+        sys_obj,
+        Q=q_diag,
+        R=np.full(sys_obj.nu, float(R_scale)),
+        t_init=t_init,
+        t_end=t_end,
+        dt=dt,
+        T_horizon=T_horizon,
+        t_disturb=0.0,
+        key_state_idx=mi["atp_c"],
+        discretization="implicit_euler",
+    )
+    fm = fec_out["metrics"]
+    return {
+        "model_id": "iCH360",
+        "o2_cap": float(o2_cap),
+        "atpm_shock_frac": float(atpm_shock_frac),
+        "R_scale": float(R_scale),
+        "e_pool_g_gdw": e_pool,
+        "pfba_post_status": str(sol_post.status),
+        "pfba_biomass": float(sol_post.fluxes["Biomass"]) if pfba_ok else float("nan"),
+        "pfba_ackr": abs(float(sol_post.fluxes["ACKr"])) if pfba_ok else float("nan"),
+        "pfba_ex_ac": float(sol_post.fluxes["EX_ac_e"]) if pfba_ok else float("nan"),
+        "cobrak_backend": str(ck_res["backend"]),
+        "cobrak_status": str(ck_res["status"]),
+        "cobrak_lp_biomass": float(ck_res.get("lp_biomass", float("nan"))),
+        "cobrak_nlp_biomass": float(ck_res.get("nlp_biomass", float("nan"))),
+        "cobrak_nlp_status": str(ck_res.get("nlp_status", "unknown")),
+        "cobrak_biomass": float(ck_res["biomass"]),
+        "cobrak_ackr": float(ck_res["ackr"]),
+        "cobrak_e_pool_frac": float(ck_res.get("e_pool_frac", float("nan"))),
+        "fec_nx": int(sys_obj.nx),
+        "fec_nv": int(sys_obj.nv),
+        "fec_ss_residual": float(sys_obj.metadata["steady_state_residual"]),
+        "fec_n_km_applied": int(n_km_applied),
+        "fec_converged": bool(fm["converged"]),
+        "fec_atp_min": float(fm["key_state_min_post"]),
+        "fec_atp_undershoot": float(1.0 - fm["key_state_min_post"]),
+        "fec_control_effort": float(fm["control_effort"]),
+        "fec_settling_time": float(fm["settling_time_2pct"]),
+        "fec_max_slack": float(fm["max_slack"]),
+    }
+
+
+def build_ich360_three_generation_jobs(mode: str = "smoke") -> list[dict[str, Any]]:
+    """Build parameter grid jobs for the iCH360 three-generation benchmark."""
+    smoke = mode == "smoke"
+    o2s = [4.0, 12.0, 22.0] if smoke else [4.0, 8.0, 12.0, 16.0, 20.0, 22.0]
+    shs = [0.4, 0.8] if smoke else np.linspace(0.2, 1.4, 7).tolist()
+    rs = [11.6] if smoke else [2.0, 11.6, 50.0]
+    dt, t0, t1, th = (0.05, -0.2, 1.0, 0.35) if smoke else (0.05, -0.2, 1.8, 0.35)
+    return [
+        {
+            "o2_cap": float(o),
+            "atpm_shock_frac": float(s),
+            "R_scale": float(r),
+            "dt": dt,
+            "t_init": t0,
+            "t_end": t1,
+            "T_horizon": th,
+        }
+        for o in o2s
+        for s in shs
+        for r in rs
+    ]
+
+
+def run_ich360_three_generation_job(job: dict[str, Any]) -> dict[str, Any]:
+    """ProcessPoolExecutor-friendly wrapper around run_ich360_three_generation_point."""
+    return run_ich360_three_generation_point(
+        job["o2_cap"],
+        job["atpm_shock_frac"],
+        R_scale=job["R_scale"],
+        dt=job["dt"],
+        t_init=job["t_init"],
+        t_end=job["t_end"],
+        T_horizon=job["T_horizon"],
+    )
