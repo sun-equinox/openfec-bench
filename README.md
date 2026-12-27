@@ -25,14 +25,14 @@ To address the open scalability problem noted in Xiao, Li & Doyle (*ACC* 2023, S
 ### 2. Three-Generation Comparison: `pFBA` vs True Nonlinear `COBRA-k` (`IPOPT`) vs `FEC-MPC`
 Using `klamt-lab/COBRA-k` (*Science Advances* 2026) with its official precomputed `iCH360` variability bounds (`data/external/ich360_variability_dict.json`) and `IPOPT 3.14.20 (MUMPS)` under the canonical single enzyme pool (`0.224 g/gDW`):
 - **`iCH360` (`phase3_cobrak_ich360`, 126/126 = 100% `optimal_kappa_gamma`)**: enables both enzyme saturation ($\kappa$) and thermodynamic driving-force ($\gamma$) constraints simultaneously.
-  - Mean / max steady-state biomass: **`pFBA = 0.5745 / 0.8380`**, **`COBRA-k LP = 0.5725 / 0.8351`**, and **true nonlinear `COBRA-k NLP = 0.3560 / 0.6907`** (**−38%** mean growth reduction with a sharp phase transition near `O2 ≈ 13 mmol/gDW/h`).
+  - Mean / max steady-state biomass: **`pFBA = 0.5745 / 0.8380`**, **`COBRA-k LP = 0.5725 / 0.8351`**, and **true nonlinear `COBRA-k NLP = 0.3378 / 0.6848`** (**−41.0%** mean growth vs LP, sharp phase transition near `O2 ≈ 13 mmol/gDW/h`, `max(NLP - LP) = 8.7e-9`).
   - `FEC-MPC` achieves **92.86%** convergence and exposes dynamic ATP collapse boundaries **inside** the steady-state feasible region (`O2 ≤ 10, ATPM ≥ 1.2`).
-- **`e_coli_core` (`phase3_cobrak_threeway`, 486 jobs)**: `84` `cobrak_native_nlp` (`optimal_kappa`) + `402` `cobrak_native_lp` fallback points (`90.12%` FEC convergence).
+- **`e_coli_core` (`phase3_cobrak_threeway`, 486 jobs)**: `486/486` `cobrak_native_lp` fallback points (`pFBA`/`LP` mean/max `0.5657 / 0.8614`, **`95.68%`** FEC convergence) since no precomputed variability bounds or `dG0` table exist for `e_coli_core`.
 
 | Model | Jobs | Gen 2 Backend | Mean / Max Biomass (`pFBA` / `LP` / `NLP`) | FEC Conv. |
 |---|---:|---|---|---:|
-| `iCH360` | 126 | `cobrak_native_nlp` (`126/126` `optimal_kappa_gamma`) | `0.5745/0.8380` · `0.5725/0.8351` · **`0.3560/0.6907`** | 92.86% |
-| `e_coli_core` | 486 | `cobrak_native_nlp` (`84`) / `cobrak_native_lp` (`402`) | LP fallback where precomputed VA bounds are absent | 90.12% |
+| `iCH360` | 126 | `cobrak_native_nlp` (`126/126` `optimal_kappa_gamma`) | `0.5745/0.8380` · `0.5725/0.8351` · **`0.3378/0.6848`** | 92.86% |
+| `e_coli_core` | 486 | `cobrak_native_lp` (`486/486` fallback) | `0.5657/0.8614` · `0.5657/0.8614` · *(LP fallback)* | 95.68% |
 
 ![COBRA-k iCH360 Three-Generation Comparison](results/phase3/phase3_cobrak_ich360.png)
 
@@ -73,7 +73,7 @@ Across **14 BiGG species** spanning Bacteria, Archaea, and Eukaryota (`phase3_cr
 
 Because this is the **first release (`v0.1`) under active development**, please note the following current limitations:
 - **`iSB619` GotEnzymes2 stiffness**: Fractional elasticities ($H_A < 1$) on `iSB619` cause extreme stiff singularities when metabolites approach `0+`. Our `_IntegrationAbort` guard in `openfec/core.py` cleanly catches these (`iSB619` converged rate `0.006` in dual-track vs `1.000` on `iML1515`, `iJN1463`, `iMM904`, `iHN637`, `iNJ661`, `iYL1228`).
-- **`e_coli_core` COBRA-k NLP fallback**: Without official precomputed variability bounds analogous to `iCH360`, `402/486` `e_coli_core` points fall back from `cobrak_native_nlp` to `cobrak_native_lp`.
+- **`e_coli_core` COBRA-k NLP fallback**: Without official precomputed variability bounds or `dG0` analogous to `iCH360`, all `486/486` `e_coli_core` points cleanly fall back from `cobrak_native_nlp` to `cobrak_native_lp`.
 - **Single-parameter $K_m$ decoupling**: Five-way closed-loop comparisons currently vary $K_m$ elasticity while holding $u_{\max}$ fixed; joint $k_{\text{cat}}$ + proteome-allocation coupling is planned for future versions.
 - **No external upload yet**: The Hugging Face dataset release is currently staged locally via `scripts/pack_hf_release.py` (see `results/phase3/dataset_card_OpenFEC_Bench.md`).
 

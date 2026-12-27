@@ -41,7 +41,7 @@ version: 0.1.0-alpha
 | `phase3_catpred_closedloop.csv` | 6,000 | CatPred UQ ensemble closed-loop sweep (`94.9%` converged) |
 | `phase3_aux_ultra.csv` | 20,000 | Ultra-dense auxiliary system sweeps (`80.2%` converged) |
 | `phase3_cobrak_ich360.csv` | 126 | True nonlinear `COBRA-k` (`IPOPT 3.14.20`, `126/126` `optimal_kappa_gamma`, enzyme pool `0.224 g/gDW`) vs `pFBA` vs `FEC-MPC` (`92.9%` converged) |
-| `phase3_cobrak_threeway.csv` | 486 | `e_coli_core` three-generation comparison (`84` NLP + `402` LP fallback; `90.1%` FEC converged) |
+| `phase3_cobrak_threeway.csv` | 486 | `e_coli_core` three-generation comparison (`486/486` `cobrak_native_lp` fallback; `95.7%` FEC converged) |
 | `phase3_fiveway_closedloop.csv` | 1,175 | Five-way kinetics sweep (`ideal_ha1`, `ich360_exp_ref`, `ich360_exp_all`, `catpred_mean`, `catpred_uq`, `gotenzymes2`; `94.4%` converged) |
 | `phase3_scalability.csv` | 12 | Van Loan vs Sparse Implicit-Euler scaling up to `iJN1463_rich` ($n_v=1,026$) |
 | `track2_fiveway_metrics.csv` | 350 | Five-way Pareto frontier metrics (`Km`-elasticity decoupling, `100.0%` converged) |
@@ -86,7 +86,7 @@ print("Trajectory keys:", len(traj.files), traj.files[:5])
 
 ## Known Limitations (`v0.1.0-alpha`)
 - **`iSB619` GotEnzymes2 stiffness**: Fractional elasticities ($H_A < 1$) on `iSB619` hit stiff singularities near `x → 0+` and are intercepted cleanly by `_IntegrationAbort` (converged rate `0.006` on `iSB619`).
-- **`e_coli_core` COBRA-k fallback**: Without precomputed variability bounds analogous to `iCH360`, `402/486` `e_coli_core` points fall back from `cobrak_native_nlp` to `cobrak_native_lp`.
+- **`e_coli_core` COBRA-k fallback**: Without precomputed variability bounds or `dG0` analogous to `iCH360`, all `486/486` `e_coli_core` points cleanly fall back from `cobrak_native_nlp` to `cobrak_native_lp`.
 - **Single-parameter $K_m$ decoupling**: Five-way kinetics comparisons currently vary $K_m$ elasticity while holding $u_{\max}$ fixed.
 - **Not a standalone enzyme leaderboard**: Upstream enzyme kinetics (`CatPred`, `GotEnzymes2`, `iCH360`) are used strictly as inputs to evaluate downstream dynamic metabolic control; please cite and use upstream repositories directly for standalone enzyme-parameter benchmarks.
 

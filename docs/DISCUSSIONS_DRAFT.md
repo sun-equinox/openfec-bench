@@ -31,12 +31,12 @@ Thank you for releasing `COBRA-k` and the curated `iCH360` model and variability
 
 We are sharing **OpenFEC-Bench (`v0.1.0-alpha`, first release — still under active development and validation)**, which benchmarks three modeling generations side-by-side on `iCH360` (`O2 × ATPM` grid, `126` points, single enzyme pool `0.224 g/gDW`):
 1. `COBRApy pFBA` (mean / max biomass: `0.5745 / 0.8380`)
-2. `COBRA-k` LP (`0.5725 / 0.8351`) & **true nonlinear `COBRA-k` NLP (`IPOPT 3.14.20 + MUMPS`, `126/126` `optimal_kappa_gamma`, `0.3560 / 0.6907`, −38% mean growth)**
+2. `COBRA-k` LP (`0.5725 / 0.8351`) & **true nonlinear `COBRA-k` NLP (`IPOPT 3.14.20 + MUMPS`, `126/126` `optimal_kappa_gamma`, `0.3378 / 0.6848`, −41.0% mean growth vs LP, `max(NLP - LP) = 8.7e-9`)**
 3. Dynamic closed-loop **`FEC-MPC`** (`92.86%` convergence), revealing ATP collapse boundaries inside steady-state feasible regimes (`O2 ≤ 10, ATPM ≥ 1.2`).
 
 We also encountered a small practical detail worth sharing: using your precomputed `variability_dict__1_maxglc10.0.json` together with `MA57`-style options (`mu_strategy="adaptive"`, `corrector_type="primal-dual"`, `nlp_scaling_method="none"`) enabled `100%` clean `IPOPT/MUMPS` convergence (~`3.8 s` per NLP) on Debian 12 without needing commercial `MA57`.
 
-This is our first version and still being actively validated (including extending precomputed variability bounds to `e_coli_core`, where `402/486` points currently fall back to LP). We welcome any suggestions on best practices for `COBRA-k` NLP settings!
+This is our first version and still being actively validated (including extending precomputed variability bounds and `dG0` to `e_coli_core`, where all `486/486` points currently fall back cleanly to LP). We welcome any suggestions on best practices for `COBRA-k` NLP settings!
 
 ---
 
