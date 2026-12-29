@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -13,13 +14,18 @@ from cobra.flux_analysis import pfba
 from scipy.stats import pearsonr, spearmanr
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from openfec.cobra_adapter import build_ecoli_core_overflow, load_cobra_model
-from openfec.core import simulate_fec
-from openfec.external_data import ICH360_MODEL_JSON, load_exp_validation_data
-from openfec.plotting_exp_val import plot_exp_validation_anchoring
+try:
+    from openfec.cobra_adapter import build_ecoli_core_overflow, load_cobra_model
+    from openfec.core import simulate_fec
+    from openfec.external_data import ICH360_MODEL_JSON, load_exp_validation_data
+    from openfec.plotting_exp_val import plot_exp_validation_anchoring
+except ImportError:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from openfec.cobra_adapter import build_ecoli_core_overflow, load_cobra_model
+    from openfec.core import simulate_fec
+    from openfec.external_data import ICH360_MODEL_JSON, load_exp_validation_data
+    from openfec.plotting_exp_val import plot_exp_validation_anchoring
 
 PHASE2_ATLAS_CSV = ROOT / "results" / "phase2" / "phase2_o2_atlas.csv"
 OUT_JSON = ROOT / "results" / "phase3" / "exp_validation_summary.json"
@@ -302,7 +308,19 @@ def analyze_ishii2007(df_all: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Anchor OpenFEC-Bench against E. coli wet-lab datasets.")
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=OUT_JSON.parent,
+        help=f"Output directory for summary JSON and figure PNG (default: {OUT_JSON.parent}).",
+    )
+    args = parser.parse_args(argv)
+    out_dir = args.out_dir.resolve()
+    out_json = out_dir / OUT_JSON.name
+    out_png = out_dir / OUT_PNG.name
+
     df_all = load_exp_validation_data()
     summary: dict[str, Any] = {
         "phase2_o2_atlas_anchor": summarize_phase2_o2_atlas(),
@@ -311,15 +329,15 @@ def main() -> None:
         "ishii2007": analyze_ishii2007(df_all),
     }
 
-    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    OUT_JSON.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    png_path = plot_exp_validation_anchoring(summary, OUT_PNG)
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    png_path = plot_exp_validation_anchoring(summary, out_png)
 
     ish = summary["ishii2007"]
     yao = summary["yao2011"]
     mil = summary["millard2021"]["conditions"]
     p2 = summary["phase2_o2_atlas_anchor"]
-    print(f"Saved summary JSON -> {OUT_JSON}")
+    print(f"Saved summary JSON -> {out_json}")
     print(f"Saved figure PNG   -> {png_path} ({png_path.stat().st_size:,} bytes)")
     print(
         f"Ishii2007 (n={ish['n_matched']}): "

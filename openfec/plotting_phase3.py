@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from ._mpl_style import ensure_agg_backend, save_figure
 
 
 def plot_phase3_cross_species(df_cs: pd.DataFrame, out_path: str | Path) -> None:
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 2, figsize=(13.0, 5.0))
     ok = df_cs[df_cs["converged"] == True].copy()
 
@@ -47,11 +46,11 @@ def plot_phase3_cross_species(df_cs: pd.DataFrame, out_path: str | Path) -> None
 
     fig.suptitle("Phase 3 Cross-Species OpenFEC-Bench Atlas", fontsize=12.2)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)
 
 
 def plot_phase3_scalability(df_sc: pd.DataFrame, out_path: str | Path) -> None:
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.8))
     ok = df_sc[df_sc["nv"] > 0].sort_values("nv").copy()
 
@@ -96,11 +95,11 @@ def plot_phase3_scalability(df_sc: pd.DataFrame, out_path: str | Path) -> None:
 
     fig.suptitle("Phase 3 Scalability Benchmark: Sparse OSQP FEC-MPC (40 -> 900+ Reactions)", fontsize=12.0)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)
 
 
 def plot_phase3_cobrak_threeway(df_ck: pd.DataFrame, out_path: str | Path) -> None:
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.7))
     o2s = sorted(df_ck["o2_cap"].unique())
     shs = sorted(df_ck["atpm_shock_frac"].unique())
@@ -126,20 +125,19 @@ def plot_phase3_cobrak_threeway(df_ck: pd.DataFrame, out_path: str | Path) -> No
     backend = str(df_ck["cobrak_backend"].iloc[0]) if not df_ck.empty and "cobrak_backend" in df_ck.columns else "unknown"
     fig.suptitle(f"Phase 3 Three-Generation Benchmark (Gen 2 backend: {backend})", fontsize=12.0)
     fig.tight_layout(rect=(0, 0, 1, 0.93))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)
 
 
 def plot_phase3_cross_species_dual(df_dual: pd.DataFrame, out_path: str | Path) -> None:
     """Plot dual-track comparison: Topology (HA=1) vs GotEnzymes2 + Park/Bennett across BiGG species."""
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 3, figsize=(16.0, 5.2))
     ok = df_dual[df_dual["converged"] == True].copy()
 
     if ok.empty or "kinetics_mode" not in ok.columns:
         for ax in axes:
             ax.text(0.5, 0.5, "No converged dual-track data", ha="center", va="center")
-        fig.savefig(out_path, dpi=160)
-        plt.close(fig)
+        save_figure(fig, out_path, dpi=160)
         return
 
     grp = (
@@ -222,5 +220,4 @@ def plot_phase3_cross_species_dual(df_dual: pd.DataFrame, out_path: str | Path) 
 
     fig.suptitle("Phase 3 Cross-Species Dual-Track: Topology vs GotEnzymes2 + Park/Bennett", fontsize=12.2)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -11,39 +10,43 @@ from typing import Any
 import numpy as np
 import requests
 
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from openfec.cobra_adapter import DEFAULT_BUFFERED_METABOLITES, build_ecoli_core_overflow, from_cobra, load_cobra_model
-from openfec.core import FECSystem
-from openfec.external_data import (
+from . import __version__
+from .cobra_adapter import (
+    DEFAULT_BUFFERED_METABOLITES,
+    build_ecoli_core_overflow,
+    from_cobra,
+    load_cobra_model,
+)
+from .core import FECSystem
+from .external_data import (
     load_curated_concentrations,
     load_domain_median_concentration,
     load_gotenzymes2_kinetics,
     lookup_concentration,
     strip_compartment,
 )
-from openfec.kinetics import apply_kinetic_table, michaelis_menten_elasticity
+from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 
+ROOT = Path(__file__).resolve().parent.parent
 CACHE_MODELS = ROOT / "data" / "cache" / "models"
 CATALOG_OUT = ROOT / "data" / "phase3" / "bigg_species_catalog.json"
+USER_AGENT = f"OpenFEC-Bench/{__version__}"
 
 BIGG_SPECIES_CATALOG: dict[str, dict[str, str]] = {
     "e_coli_core": {"species": "E. coli core", "domain": "Bacteria", "url": ""},
-    "iAB_RBC_283": {"species": "Homo sapiens RBC", "domain": "Eukaryota", "url": "http://bigg.ucsd.edu/static/models/iAB_RBC_283.json"},
-    "iIT341": {"species": "H. pylori 26695", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iIT341.json"},
-    "iAF692": {"species": "M. barkeri", "domain": "Archaea", "url": "http://bigg.ucsd.edu/static/models/iAF692.json"},
-    "iSB619": {"species": "S. aureus N315", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iSB619.json"},
-    "iNF517": {"species": "L. lactis MG1363", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iNF517.json"},
-    "iHN637": {"species": "C. ljungdahlii", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iHN637.json"},
-    "iNJ661": {"species": "M. tuberculosis H37Rv", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iNJ661.json"},
-    "iYO844": {"species": "B. subtilis 168", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iYO844.json"},
-    "iMM904": {"species": "S. cerevisiae S288C", "domain": "Eukaryota", "url": "http://bigg.ucsd.edu/static/models/iMM904.json"},
-    "STM_v1_0": {"species": "S. Typhimurium LT2", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/STM_v1_0.json"},
-    "iYL1228": {"species": "K. pneumoniae MGH78578", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iYL1228.json"},
-    "iML1515": {"species": "E. coli K-12 iML1515", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iML1515.json"},
-    "iJN1463": {"species": "P. putida KT2440", "domain": "Bacteria", "url": "http://bigg.ucsd.edu/static/models/iJN1463.json"},
+    "iAB_RBC_283": {"species": "Homo sapiens RBC", "domain": "Eukaryota", "url": "https://bigg.ucsd.edu/static/models/iAB_RBC_283.json"},
+    "iIT341": {"species": "H. pylori 26695", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iIT341.json"},
+    "iAF692": {"species": "M. barkeri", "domain": "Archaea", "url": "https://bigg.ucsd.edu/static/models/iAF692.json"},
+    "iSB619": {"species": "S. aureus N315", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iSB619.json"},
+    "iNF517": {"species": "L. lactis MG1363", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iNF517.json"},
+    "iHN637": {"species": "C. ljungdahlii", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iHN637.json"},
+    "iNJ661": {"species": "M. tuberculosis H37Rv", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iNJ661.json"},
+    "iYO844": {"species": "B. subtilis 168", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iYO844.json"},
+    "iMM904": {"species": "S. cerevisiae S288C", "domain": "Eukaryota", "url": "https://bigg.ucsd.edu/static/models/iMM904.json"},
+    "STM_v1_0": {"species": "S. Typhimurium LT2", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/STM_v1_0.json"},
+    "iYL1228": {"species": "K. pneumoniae MGH78578", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iYL1228.json"},
+    "iML1515": {"species": "E. coli K-12 iML1515", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iML1515.json"},
+    "iJN1463": {"species": "P. putida KT2440", "domain": "Bacteria", "url": "https://bigg.ucsd.edu/static/models/iJN1463.json"},
 }
 
 SPECIES_CONC_ORGANISM: dict[str, str] = {
@@ -83,7 +86,7 @@ def load_bigg_model(model_id: str, session: requests.Session | None = None) -> A
         if model_id not in BIGG_SPECIES_CATALOG:
             raise KeyError(f"Unknown BiGG model_id: {model_id}")
         s = session or requests.Session()
-        s.headers.update({"User-Agent": "OpenFEC-Bench/0.4"})
+        s.headers.update({"User-Agent": USER_AGENT})
         url = BIGG_SPECIES_CATALOG[model_id]["url"]
         r = s.get(url, timeout=120)
         r.raise_for_status()
@@ -319,7 +322,7 @@ def build_rich_reference_fluxes(model: Any, n_samples: int = 8, seed: int = 42) 
 def download_and_audit_bigg_catalog(model_ids: list[str] | None = None) -> list[dict[str, Any]]:
     ids = model_ids or list(BIGG_SPECIES_CATALOG.keys())
     session = requests.Session()
-    session.headers.update({"User-Agent": "OpenFEC-Bench/0.4"})
+    session.headers.update({"User-Agent": USER_AGENT})
     rows: list[dict[str, Any]] = []
     for mid in ids:
         t0 = time.perf_counter()

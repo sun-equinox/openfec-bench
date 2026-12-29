@@ -7,7 +7,6 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import scipy.sparse as sp
 
 from openfec.cobrak_bridge import run_three_generation_point
@@ -21,7 +20,7 @@ def _dense_ref_P(Q: np.ndarray, R: np.ndarray, nx: int, nu: int, N: int, slack_w
     nz = nz_x + nz_u + nz_s
     P = np.zeros((nz, nz), dtype=float)
     for k in range(N):
-        ix = slice(k * nx, (k + 1) * nx)
+        ix = slice((k + 1) * nx, (k + 2) * nx)
         P[ix, ix] += 2.0 * Q
         iu = slice(nz_x + k * nu, nz_x + (k + 1) * nu)
         P[iu, iu] += 2.0 * R

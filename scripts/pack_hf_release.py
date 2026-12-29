@@ -1,14 +1,16 @@
-"""Stage the single-flagship OpenFEC-Bench v0.1.0-alpha Hugging Face dataset package locally.
+"""Stage the OpenFEC-Bench v0.1.0-alpha Hugging Face dataset package locally.
 
-Outputs to `hf_release/OpenFEC-Bench/`:
+Default output directory: `hf_release/OpenFEC-Bench/` (override via `--out-dir`):
   - README.md        (copied from results/phase3/dataset_card_OpenFEC_Bench.md)
-  - data/            (all flagship CSV, JSON, and NPZ files)
-  - figures/         (all flagship PNG figures)
+  - LICENSE          (copied from repository root)
+  - data/            (structured CSV, JSON, and NPZ benchmark files)
+  - figures/         (PNG benchmark figures)
   - manifest.json    (version, status, byte sizes, CSV row counts, SHA-256 hashes)
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -20,7 +22,7 @@ PHASE3_DIR = ROOT / "results" / "phase3"
 TRACK2_DIR = ROOT / "results" / "track2"
 CARD_SRC = PHASE3_DIR / "dataset_card_OpenFEC_Bench.md"
 LICENSE_SRC = ROOT / "LICENSE"
-OUT_ROOT = ROOT / "hf_release" / "OpenFEC-Bench"
+DEFAULT_OUT_ROOT = ROOT / "hf_release" / "OpenFEC-Bench"
 
 DATA_FILES = [
     PHASE3_DIR / "phase3_cross_species.csv",
@@ -72,20 +74,36 @@ def _csv_rows(path: Path) -> int | None:
     return max(0, lines - 1)
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Stage the OpenFEC-Bench v0.1.0-alpha dataset package locally."
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=DEFAULT_OUT_ROOT,
+        help="Destination directory (default: hf_release/OpenFEC-Bench).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    out_root = args.out_dir.resolve()
+
     missing = [p for p in [CARD_SRC, LICENSE_SRC, *DATA_FILES, *FIGURE_FILES] if not p.is_file()]
     if missing:
         raise FileNotFoundError(
             "Missing required release files:\n" + "\n".join(str(p) for p in missing)
         )
 
-    data_out = OUT_ROOT / "data"
-    fig_out = OUT_ROOT / "figures"
+    data_out = out_root / "data"
+    fig_out = out_root / "figures"
     data_out.mkdir(parents=True, exist_ok=True)
     fig_out.mkdir(parents=True, exist_ok=True)
 
-    shutil.copy2(CARD_SRC, OUT_ROOT / "README.md")
-    shutil.copy2(LICENSE_SRC, OUT_ROOT / "LICENSE")
+    shutil.copy2(CARD_SRC, out_root / "README.md")
+    shutil.copy2(LICENSE_SRC, out_root / "LICENSE")
 
     entries = []
     for src in DATA_FILES:
@@ -122,12 +140,12 @@ def main() -> None:
         "total_bytes": sum(e["bytes"] for e in entries),
         "files": entries,
     }
-    manifest_path = OUT_ROOT / "manifest.json"
+    manifest_path = out_root / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     print(
         f"[pack_hf_release] Staged {len(entries)} files "
-        f"({manifest['total_bytes'] / (1024 * 1024):.2f} MB) -> {OUT_ROOT}"
+        f"({manifest['total_bytes'] / (1024 * 1024):.2f} MB) -> {out_root}"
     )
 
 

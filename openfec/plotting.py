@@ -5,14 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Patch
 import numpy as np
 import pandas as pd
+from ._mpl_style import ensure_agg_backend, save_figure
 
 REGIME_LABELS = [
     "0: Viable & Smooth",
@@ -42,6 +40,7 @@ def plot_phase1_pareto(
     out_path: str | Path,
 ) -> None:
     """Plot speed-robustness Pareto fronts comparing overflow vs aerobic regimes."""
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 2, figsize=(12.2, 5.2))
     palette = {"overflow_o2_12": "#0b4f8a", "aerobic_o2_22": "#1b7837"}
     labels = {"overflow_o2_12": "Overflow (O2 <= 12)", "aerobic_o2_22": "Aerobic (O2 <= 22)"}
@@ -111,12 +110,12 @@ def plot_phase1_pareto(
 
     fig.suptitle("Phase 1 E. coli Core: Speed-Robustness Tradeoff", fontsize=12.5)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)
 
 
 def plot_phase1_phase_diagram(df_phase: pd.DataFrame, out_path: str | Path) -> None:
     """Plot 2D stability heatmap and discrete viability map over (log10(R), shock)."""
+    ensure_agg_backend()
     r_vals = np.sort(df_phase["R_scale"].unique())
     s_vals = np.sort(df_phase["shock_frac"].unique())
     log_r = np.log10(r_vals)
@@ -172,8 +171,7 @@ def plot_phase1_phase_diagram(df_phase: pd.DataFrame, out_path: str | Path) -> N
 
     fig.suptitle("Phase 1 E. coli Core (O2 <= 12): 2D Stability Phase Diagram", fontsize=12.5)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)
 
 
 def plot_phase1_trajectories(
@@ -182,6 +180,7 @@ def plot_phase1_trajectories(
     out_path: str | Path,
 ) -> None:
     """Plot 2x2 closed-loop trajectories for representative R values vs Static pFBA."""
+    ensure_agg_backend()
     fig, axes = plt.subplots(2, 2, figsize=(11.6, 8.0), sharex=True)
     colors = ["#0b4f8a", "#2b83ba", "#d95f02", "#762a83"]
 
@@ -233,5 +232,4 @@ def plot_phase1_trajectories(
         fontsize=12.5,
     )
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)

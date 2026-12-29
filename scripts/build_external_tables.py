@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import shutil
@@ -15,12 +16,16 @@ import scipy.io as sio
 from scipy.stats import pearsonr, spearmanr
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from openfec.cobra_adapter import load_cobra_model
-from openfec.kinetics import michaelis_menten_elasticity
-from track2.ecoli_core_constants import ECOLI_GLUCOSE_CONC_MM
+try:
+    from openfec.cobra_adapter import load_cobra_model
+    from openfec.kinetics import michaelis_menten_elasticity
+    from track2.ecoli_core_constants import ECOLI_GLUCOSE_CONC_MM
+except ImportError:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from openfec.cobra_adapter import load_cobra_model
+    from openfec.kinetics import michaelis_menten_elasticity
+    from track2.ecoli_core_constants import ECOLI_GLUCOSE_CONC_MM
 
 CACHE_DIR = ROOT / "data" / "cache" / "external"
 PARK_DIR = CACHE_DIR / "species_omics"
@@ -410,7 +415,17 @@ def build_coverage_report(
     return report
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    global OUT_DIR
+    parser = argparse.ArgumentParser(description="Build normalized external benchmark tables.")
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=OUT_DIR,
+        help=f"Output directory for generated tables (default: {OUT_DIR}).",
+    )
+    args = parser.parse_args(argv)
+    OUT_DIR = args.out_dir.resolve()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ich, conc, sch = build_ich360_tables(), build_concentration_table(), build_schmidt_table()
     ge2, ge2_cov = build_gotenzymes2_table()

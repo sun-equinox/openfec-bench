@@ -1,9 +1,16 @@
-# Core Phase 0 runtime (direct sparse OSQP, no cvxpy overhead required)
+# OpenFEC-Bench runtime dependencies
+# Recommended editable install:
+#   pip install -e .                  # core solver & COBRApy adapter
+#   pip install -e ".[plot,data]"     # add matplotlib plotting & data fetchers
+#   pip install -e ".[cobrak,dev]"    # optional COBRA-k NLP & dev tools
+
+# Core runtime
 numpy>=1.26
 scipy>=1.12
 osqp>=0.6.5
-matplotlib>=3.8
+cobra>=0.29
 pandas>=2.2
 
-# Phase 1: COBRApy / SBML metabolic model adapter
-cobra>=0.29
+# Optional: plotting ([plot]) and external data fetchers ([data])
+matplotlib>=3.8
+requests>=2.31

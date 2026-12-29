@@ -8,10 +8,10 @@ from .core import FECSystem
 
 
 def verify_steady_state(system: FECSystem, t_before: float = -1.0, tol: float = 1e-10) -> float:
-    """Assert dx/dt == 0 at (x0, u0, t_before) within tolerance."""
+    """Verify dx/dt == 0 at (x0, u0, t_before) within tolerance, raising ValueError on failure."""
     res = float(np.linalg.norm(system.rhs(t_before, system.x0, system.u0)))
     if res >= tol:
-        raise AssertionError(
+        raise ValueError(
             f"Steady-state check failed for {system.name}: ||dx/dt|| = {res:.3e} >= {tol:.1e}"
         )
     return res

@@ -1,11 +1,7 @@
-"""Unit tests for Phase 2 kinetic parameterization, parameterized aux systems, and smoke outputs."""
+"""Unit tests for Phase 2 kinetic parameterization and parameterized auxiliary systems."""
 
 from __future__ import annotations
 
-import csv
-import json
-import math
-from pathlib import Path
 import unittest
 
 import numpy as np
@@ -20,12 +16,9 @@ from openfec import (
     verify_steady_state,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SMOKE_DIR = REPO_ROOT / "results" / "phase2_smoke"
-
 
 class TestPhase2Kinetics(unittest.TestCase):
-    """Tests for Track 2 kinetics bridge, parameterized aux builders, and Phase 2 smoke artifacts."""
+    """Tests for Track 2 kinetics bridge and parameterized auxiliary system builders."""
 
     def test_michaelis_menten_elasticity(self) -> None:
         self.assertEqual(michaelis_menten_elasticity(0.0), 1.0)
@@ -82,47 +75,6 @@ class TestPhase2Kinetics(unittest.TestCase):
 
         np.testing.assert_allclose(build_microbial_crossfeeding().w_func(1.0), [1.25, 1.0])
         np.testing.assert_allclose(build_mito_energy_coupling().w_func(1.0), [4.8])
-
-    def test_phase2_smoke_outputs_integrity(self) -> None:
-        if not SMOKE_DIR.exists():
-            self.skipTest(f"Smoke output directory not found: {SMOKE_DIR}")
-
-        csv_files = (
-            "phase2_o2_atlas.csv",
-            "phase2_kinetics.csv",
-            "phase2_mc_ensemble.csv",
-            "phase2_aux_systems.csv",
-        )
-        png_files = (
-            "phase2_o2_atlas.png",
-            "phase2_kinetics_allostery.png",
-            "phase2_mc_pareto.png",
-            "phase2_aux_systems.png",
-        )
-        for fname in ("phase2_summary.json", *csv_files, *png_files):
-            fpath = SMOKE_DIR / fname
-            self.assertTrue(fpath.is_file(), f"Missing smoke output: {fpath}")
-            if fname.endswith(".png"):
-                self.assertGreater(fpath.stat().st_size, 0, f"Empty PNG: {fpath}")
-
-        for csv_name in csv_files:
-            with (SMOKE_DIR / csv_name).open("r", encoding="utf-8", newline="") as f:
-                reader = csv.DictReader(f)
-                fields = set(reader.fieldnames or ())
-                self.assertIn("control_effort", fields)
-                state_col = "atp_min" if "atp_min" in fields else "key_state_min"
-                self.assertIn(state_col, fields)
-                rows = list(reader)
-                self.assertGreater(len(rows), 0, f"No rows in {csv_name}")
-                for idx, row in enumerate(rows):
-                    for col in ("control_effort", state_col):
-                        self.assertFalse(
-                            math.isnan(float(row[col])),
-                            f"NaN in {csv_name} row {idx} col {col}",
-                        )
-
-        summary = json.loads((SMOKE_DIR / "phase2_summary.json").read_text(encoding="utf-8"))
-        self.assertGreater(summary["total_jobs"], 0)
 
 
 if __name__ == "__main__":

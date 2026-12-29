@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use OpenFEC-Bench in your research, please cite it using the metadata below."
+type: software
+title: "OpenFEC-Bench: Closed-Loop Flux Exponent Control Benchmark for Genome-Scale Metabolic Models"
+version: "0.1.0-alpha"
+date-released: "2026-04-01"
+authors:
+  - family-names: "Sun"
+    given-names: "Rui"
+    email: "nbsunrui@foxmail.com"
+repository-code: "https://github.com/sun-equinox/openfec-bench"
+url: "https://github.com/sun-equinox/openfec-bench"
+abstract: >-
+  OpenFEC-Bench extends Flux Exponent Control (FEC-MPC) from small hand-built
+  networks to COBRApy / BiGG genome-scale metabolic models, providing a sparse
+  implicit-Euler OSQP controller, kinetic parameter integration, and multi-species
+  closed-loop benchmark suites.
+keywords:
+  - metabolic modeling
+  - flux exponent control
+  - model predictive control
+  - COBRApy
+  - genome-scale metabolic models
+  - systems biology
+license-url: "https://github.com/sun-equinox/openfec-bench/blob/main/LICENSE"

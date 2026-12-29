@@ -1,132 +1,122 @@
 # OpenFEC-Bench
 
-> 🚧 **v0.1.0-alpha — First Public Release (Under Active Development & Validation) / 第一版（开发与验证中）**  
-> This is the **first version (`v0.1`)** of OpenFEC-Bench. It is **still under active development and ongoing validation**: APIs, dataset schemas, kinetic/thermodynamic configurations, and benchmark findings may evolve as additional checks and external validations are completed. Feedback and issue reports are warmly welcome.  
-> 本仓库目前为 **第一版（v0.1）**，仍处于**积极开发与持续验证中**；接口、数据 schema、动力学/热力学设置与基准结论可能会在后续验证中迭代调整。
+Status: `v0.1.0-alpha`, under active development and validation. Interfaces, data schemas and results may change. Provisional license: All Rights Reserved (see [LICENSE](LICENSE)).
 
-**OpenFEC-Bench** is a lightweight, open-source benchmark extending **Flux Exponent Control (FEC)** (Fangzhou Xiao, Jing Shuang (Lisa) Li & John C. Doyle, *ACC* 2023) from toy glycolysis to real **`COBRApy`/BiGG genome-scale metabolic models (GEMs)**, integrating:
-- Automated `COBRApy`/BiGG-to-FEC compilation with **sparse implicit-Euler `OSQP` MPC** scaling up to **1,026 active reactions**;
-- A **three-generation steady-state vs dynamic comparison** (`COBRApy pFBA` vs true nonlinear **`COBRA-k` `IPOPT` NLP+Thermodynamics** vs **`FEC-MPC`**);
-- **Downstream closed-loop validation** of AI-predicted vs experimental enzyme kinetics (`Ideal HA=1` vs `iCH360 Exp` vs `CatPred ± UQ` vs `GotEnzymes2` vs `MC Ensemble`);
-- A **14-species, 3-domain (Bacteria / Archaea / Eukaryota) dual-track benchmark** (`56,719` total runs + `42` SciML trajectories) anchored against classical *E. coli* wet-lab datasets.
+OpenFEC-Bench extends Flux Exponent Control (FEC; Xiao, Li & Doyle, ACC 2023) from small hand-built networks to COBRApy / BiGG genome-scale metabolic models. It provides:
 
----
+- a compiler from a COBRApy model to a FEC system centered on a pFBA reference state;
+- a sparse implicit-Euler OSQP model predictive controller (`openfec/core.py`) as an alternative to dense Van Loan discretization;
+- a comparison of steady-state solvers (pFBA, COBRA-k LP/NLP) against closed-loop FEC-MPC dynamics;
+- closed-loop sweeps over kinetic parameter sources, 14 BiGG species and ATP-demand shocks, with the resulting tables.
 
-## Four Core Research Pillars (v0.1 Results)
+## Formulation
 
-### 1. Automated BiGG-to-FEC Compiler & Sparse Implicit-Euler Scaling
-To address the open scalability problem noted in Xiao, Li & Doyle (*ACC* 2023, Sec. IV), OpenFEC-Bench replaces dense Van Loan matrix-exponential discretization with a **sparse implicit-Euler `OSQP` MPC** formulation (`openfec/core.py`).
-- Empirically reduces step-time scaling from $O(n_v^{2.52})$ (Van Loan) to **$O(n_v^{0.77})$** (Implicit Euler).
-- On `iIT341` ($n_x=280, n_v=289$), step time drops **21.6×** (`1,518.1 ms` → `70.3 ms`) and peak RAM drops **10.9×** (`119.5 MB` → `11.0 MB`).
-- Scales cleanly to **`iJN1463_rich`** ($n_x=730, n_v=1,026, n_z^{\text{QP}}=8,188$) at **`116.27 ms/step`** and `38.17 MB` peak RAM.
+Metabolite states `x` and enzyme control inputs `u` evolve as `dx/dt = S v(x, u) + S_w w(t)`, with fluxes `v = v_std * exp(H_A log x + H_B log u)`. `H_A` holds the flux exponents with respect to metabolites (`H_A = 1` for the topology-only baseline) and `H_B` those with respect to the controls. With Michaelis-Menten kinetics, the exponent for a substrate at concentration `x` is the elasticity `eps = 1 / (1 + x / K_m)`, so `H_A < 1` for partially saturated enzymes.
 
-![Phase 3 Scalability](results/phase3/phase3_scalability.png)
+The controller minimizes a quadratic tracking cost `Q` on `log x` plus `R * ||du||^2` over a finite horizon, subject to bounds `u_min <= u <= u_max` and `x >= x_min`. Reported metrics:
 
-### 2. Three-Generation Comparison: `pFBA` vs True Nonlinear `COBRA-k` (`IPOPT`) vs `FEC-MPC`
-Using `klamt-lab/COBRA-k` (*Science Advances* 2026) with its official precomputed `iCH360` variability bounds (`data/external/ich360_variability_dict.json`) and `IPOPT 3.14.20 (MUMPS)` under the canonical single enzyme pool (`0.224 g/gDW`):
-- **`iCH360` (`phase3_cobrak_ich360`, 126/126 = 100% `optimal_kappa_gamma`)**: enables both enzyme saturation ($\kappa$) and thermodynamic driving-force ($\gamma$) constraints simultaneously.
-  - Mean / max steady-state biomass: **`pFBA = 0.5745 / 0.8380`**, **`COBRA-k LP = 0.5725 / 0.8351`**, and **true nonlinear `COBRA-k NLP = 0.3378 / 0.6848`** (**−41.0%** mean growth vs LP, sharp phase transition near `O2 ≈ 13 mmol/gDW/h`, `max(NLP - LP) = 8.7e-9`).
-  - `FEC-MPC` achieves **92.86%** convergence and exposes dynamic ATP collapse boundaries **inside** the steady-state feasible region (`O2 ≤ 10, ATPM ≥ 1.2`).
-- **`e_coli_core` (`phase3_cobrak_threeway`, 486 jobs)**: `486/486` `cobrak_native_lp` fallback points (`pFBA`/`LP` mean/max `0.5657 / 0.8614`, **`95.68%`** FEC convergence) since no precomputed variability bounds or `dG0` table exist for `e_coli_core`.
+| Metric | Definition |
+|---|---|
+| `control_effort` | Accumulated weighted control cost over the post-disturbance window |
+| `atp_undershoot` | `1 - min(x_ATP / x_ATP,ref)` after the disturbance |
+| `settling_time_2pct` | Time after the disturbance until the key state stays within 2% of its reference |
+| `converged` | QP feasible at every step and no integration abort |
+| `max_slack` | Largest constraint slack used by the QP |
 
-| Model | Jobs | Gen 2 Backend | Mean / Max Biomass (`pFBA` / `LP` / `NLP`) | FEC Conv. |
-|---|---:|---|---|---:|
-| `iCH360` | 126 | `cobrak_native_nlp` (`126/126` `optimal_kappa_gamma`) | `0.5745/0.8380` · `0.5725/0.8351` · **`0.3378/0.6848`** | 92.86% |
-| `e_coli_core` | 486 | `cobrak_native_lp` (`486/486` fallback) | `0.5657/0.8614` · `0.5657/0.8614` · *(LP fallback)* | 95.68% |
+`R_scale` scales the control-cost weight `R`; `shock_frac` is the fractional step in the disturbance (ATP maintenance or similar).
 
-![COBRA-k iCH360 Three-Generation Comparison](results/phase3/phase3_cobrak_ich360.png)
-
-![COBRA-k e_coli_core Three-Generation Comparison](results/phase3/phase3_cobrak_threeway.png)
-
-### 3. Downstream Whole-Cell Closed-Loop Validation of AI vs Experimental Kinetics
-Rather than publishing another static enzyme-parameter leaderboard (already well covered by `GotEnzymes2`, `CatPred-DB`, `openKinetics`, `KinBench`, `kinGEMs`), OpenFEC-Bench tests how upstream $K_m$ / $k_{\text{cat}}$ sources propagate into **closed-loop dynamic ATP regulation** (`u_max` held fixed, decoupling $K_m$ elasticity only; `1,175` sweep jobs + `350` Pareto jobs):
-
-| Kinetics Source (`phase3_fiveway_closedloop`) | Jobs | Conv. | Median Control Effort | Median ATP Undershoot |
-|---|---:|---:|---:|---:|
-| `ich360_exp_ref` (curated wet-lab, referenced $K_m$) | 25 | 92.0% | **0.3245** | **0.2825** |
-| `ich360_exp_all` (curated wet-lab, all $K_m$) | 25 | 92.0% | **0.3241** | **0.2825** |
-| `catpred_mean` (zero-shot AI mean) | 25 | 92.0% | **0.3203** (−1.3% vs exp) | **0.2809** |
-| `catpred_uq` (AI uncertainty ensemble) | 1,050 | 94.3% | 0.3836 | 0.2820 |
-| `gotenzymes2` (bulk precomputed database) | 25 | 100.0% | **0.1481** (−54.4% vs exp) | **0.2396** |
-| `ideal_ha1` (topology baseline, $H_A=1$) | 25 | 100.0% | 0.1889 | 0.2424 |
-
-- **Key v0.1 observation**: `CatPred Mean` closely reproduces curated `iCH360` wet-lab closed-loop dynamics (within **1.3%** in median control effort), whereas `GotEnzymes2` systematically overestimates key central-carbon $K_m$ values (underestimating saturation and control effort by **~54%**, appearing more optimistic than `Ideal HA=1`). The `Phase 2` Monte Carlo ensemble conservatively envelopes all trajectories.
-
-![Five-Way Downstream Kinetics Pareto](results/track2/track2_fiveway_pareto.png)
-
-### 4. Cross-Domain 14-Species Dual-Track Benchmark & Wet-Lab Anchoring
-Across **14 BiGG species** spanning Bacteria, Archaea, and Eukaryota (`phase3_cross_species_dual`, 2,240 jobs, `83.13%` converged + `28` dual-track SciML trajectories), using **Park 2016 + Bennett 2009** curated metabolite concentrations with dynamically computed domain-median fallbacks (`ecoli=0.188`, `yeast=0.277`, `mammalian=0.307 mM`):
-- **Cross-domain separation**: Yeast (`iMM904`, effort ratio `~0.47`) and human erythrocyte (`iAB_RBC_283`, effort ratio `~0.68`, mean MM elasticity `~0.54`) clearly separate from bacterial networks when transitioning from `topology` ($H_A=1$) to `GotEnzymes2` kinetics.
-- **Classical wet-lab anchoring (`exp_validation_anchoring.png`)**:
-  - **Ishii 2007** ($D=0.2\text{ h}^{-1}$, $n=33$ matched fluxes): `iCH360` `r=0.990` ($\rho=0.916$, MAE `6.43%`); `e_coli_core` `r=0.988` ($\rho=0.892$, MAE `7.38%`).
-  - **Yao 2011** chemostat ($D=0.2\text{–}0.7\text{ h}^{-1}$): `pFBA` $\mu$ vs $D$ `r=0.999` ($\rho=1.0$); acetate overflow $q_{\text{ac}}$ `r=0.862` ($\rho=1.0$); FEC control effort decreases monotonically with $q_{\text{ac}}$ ($\rho=-1.0$).
-  - **Millard 2021** acetate switch (`1 / 10 / 30 mM`): captures overflow secretion $\to$ threshold switch $\to$ co-consumption regimes.
-  - **Phase 2 O2 Atlas**: `640` converged runs; low-oxygen (`O2=4`) requires **4.72×** higher median control effort than aerobic (`O2=22`).
-
-![Cross-Species Dual-Track Benchmark](results/phase3/phase3_cross_species_dual.png)
-
-![Experimental Validation Anchoring](results/phase3/exp_validation_anchoring.png)
-
----
-
-## Known Limitations & Ongoing Validation (v0.1)
-
-Because this is the **first release (`v0.1`) under active development**, please note the following current limitations:
-- **`iSB619` GotEnzymes2 stiffness**: Fractional elasticities ($H_A < 1$) on `iSB619` cause extreme stiff singularities when metabolites approach `0+`. Our `_IntegrationAbort` guard in `openfec/core.py` cleanly catches these (`iSB619` converged rate `0.006` in dual-track vs `1.000` on `iML1515`, `iJN1463`, `iMM904`, `iHN637`, `iNJ661`, `iYL1228`).
-- **`e_coli_core` COBRA-k NLP fallback**: Without official precomputed variability bounds or `dG0` analogous to `iCH360`, all `486/486` `e_coli_core` points cleanly fall back from `cobrak_native_nlp` to `cobrak_native_lp`.
-- **Single-parameter $K_m$ decoupling**: Five-way closed-loop comparisons currently vary $K_m$ elasticity while holding $u_{\max}$ fixed; joint $k_{\text{cat}}$ + proteome-allocation coupling is planned for future versions.
-- **No external upload yet**: The Hugging Face dataset release is currently staged locally via `scripts/pack_hf_release.py` (see `results/phase3/dataset_card_OpenFEC_Bench.md`).
-
----
-
-## Quick Start
+## Installation
 
 ```bash
-pip install -r requirements.txt
-
-# Run unit tests (46 tests; 2 optional smoke checks skipped when smoke dirs are absent)
-python -m unittest discover -s tests -v
-
-# Phase 0 prototype verification
-python run_phase0_demo.py
-
-# Stage the single-flagship OpenFEC-Bench v0.1 dataset package locally (outputs to hf_release/)
-python scripts/pack_hf_release.py
+pip install -e .                    # core: numpy, scipy, cobra, osqp
+pip install -e ".[plot,data,cobrak,dev]"   # optional extras
 ```
 
----
+Extras: `plot` (matplotlib), `data` (pandas and fetch helpers), `cobrak` (COBRA-k and IPOPT for the nonlinear thermodynamic runs), `dev` (test tools). COBRA-k runs reported below used IPOPT 3.14.20 with MUMPS.
 
-## Repository Layout
+## Quickstart
+
+```python
+import cobra, numpy as np
+from openfec import from_cobra, simulate_fec
+
+model = cobra.io.load_model("e_coli_core")
+sys_ = from_cobra(model, name="e_coli_core", disturbance_reactions=("ATPM",), disturbance_step=0.5)
+i_atp = sys_.metadata["state_index"]["atp_c"]
+res = simulate_fec(sys_, Q=np.full(sys_.nx, 0.05), R=np.full(sys_.nu, 1.0), t_init=-0.2, t_end=1.3,
+                   dt=0.05, T_horizon=0.3, key_state_idx=i_atp, discretization="implicit_euler")
+print(res["metrics"]["converged"], res["metrics"]["control_effort"], res["metrics"]["settling_time_2pct"])
+```
+
+A runnable version is in `examples/quickstart_custom_gem.py`. `simulate_fec` returns trajectories (`t`, `x`, `u`, `v`, `w`) and a `metrics` dict with the columns defined above.
+
+Output columns of the benchmark CSVs (`results/phase3/`): model or species id, kinetics mode or source, sweep parameters (`o2_cap`, `shock_frac`, `R_scale`, ...), `converged`, `control_effort`, `atp_undershoot`, `settling_time_2pct`, `max_slack`, `elapsed_sec`. Per-file schemas are listed in the [dataset card](results/phase3/dataset_card_OpenFEC_Bench.md).
+
+## Summary results
+
+All numbers come from the archived `v0.1.0-alpha` snapshot (see Errata below). Detailed tables, figures and caveats are in [docs/RESULTS.md](docs/RESULTS.md).
+
+| Experiment | Result |
+|---|---|
+| Scalability (`phase3_scalability`) | `iIT341`: 1,518 ms to 70.3 ms per step (21.6x), peak RAM 119.5 MB to 11.0 MB (10.9x). `iJN1463_rich` (`n_v` = 1,026): 116.3 ms/step, 38.2 MB. Fitted exponents 2.52 (Van Loan, 4 points) and 0.77 (implicit Euler, all rows) |
+| COBRA-k on `iCH360` (126 points) | Mean/max biomass: pFBA 0.5745/0.8380, LP 0.5725/0.8351, NLP 0.3378/0.6848 (-41.0% mean vs LP). 126/126 `optimal_kappa_gamma`. FEC-MPC converged on 92.86% |
+| COBRA-k on `e_coli_core` (486 points) | NLP status `failed` in 486/486 rows; results fall back to the native LP, so this is effectively a pFBA/LP vs FEC-MPC comparison (biomass 0.5657/0.8614, FEC converged 95.68%) |
+| Five-way kinetics, `e_coli_core` with `iCH360` K_m | Median control effort: `ich360_exp_ref` 0.3245, `catpred_mean` 0.3203, `gotenzymes2` 0.1481, `ideal_ha1` 0.1889. n = 25 per deterministic source, 1,050 for `catpred_uq`; descriptive medians only |
+| 14-species dual track (2,240 jobs) | 83.13% converged overall; per-model rates range from 0.006 to 1.000 |
+| *E. coli* anchoring | Ishii 2007 (n = 33 fluxes): `iCH360` r = 0.990, MAE 6.43%. Yao 2011 chemostat: pFBA growth vs D r = 0.999 |
+
+Run counts: the archived tables contain 55,883 unique Phase 3 rows plus 350 Track 2 Pareto rows, i.e. 56,233 unique runs, plus 42 stored SciML trajectories. The 486 `phase3_cobrak_threeway` rows appear in both `phase3_summary.json` and `phase3_stage2_summary.json`; summing the two files double counts them.
+
+## Scope, limitations and snapshot errata
+
+- Dual-track convergence is uneven: `iSB619` 0.006, `iIT341` 0.538, `iYO844` 0.619, `iNF517` 0.819, `e_coli_core` 0.812; other models reach 0.90 to 1.000. The overall 83.13% is an average across these. Low convergence on `iSB619` comes from stiff dynamics when `H_A < 1` and metabolites approach zero; the integration guard aborts those runs rather than reporting them.
+- Wet-lab anchoring (Ishii, Yao, Millard) covers *E. coli* only. No experimental validation exists for the other 13 species.
+- `e_coli_core` has no precomputed COBRA-k variability bounds or standard Gibbs energies here, so only the LP fallback is reported for it.
+- Five-way comparisons vary K_m elasticity with `u_max` fixed. Kinetic sources are compared by descriptive medians without confidence intervals or tests; the n = 25 groups are small.
+- Cross-species effort ratios (`topology / GotEnzymes2` median effort over converged runs) are 0.47 for `iMM904` and 0.68 for `iAB_RBC_283`, so GotEnzymes2 needs 2.11x and 1.47x more median effort in those two models. Median absolute effort across models spans roughly 0.002 to 12, and bacterial models such as `iIT341` (0.87) and `iAF692` (0.84) have ratios of similar size, so the data do not support a clean bacterial/eukaryotic split.
+- The implicit-Euler exponent is fitted on all rows of `phase3_scalability.csv`, including the non-converged `iSB619` and the rich models; the Van Loan exponent rests on 4 points (`n_v` 40 to 289). Treat both as rough.
+- This is not an enzyme-parameter leaderboard; CatPred, GotEnzymes2 and iCH360 are used as inputs only.
+
+**v0.1.0-alpha snapshot errata.** The archived `results/phase3/*.csv` tables were generated before the fixes to the core Jacobian (`-diag(bc)`) and the MPC horizon indexing that are now merged in `openfec/core.py`. Dynamic metrics (control effort, undershoot, settling time, convergence) in the archived tables may therefore differ from what current code produces. The tables will be regenerated for v0.2; steady-state results (pFBA, COBRA-k) are unaffected.
+
+## Reproducibility
+
+| Task | Command |
+|---|---|
+| Unit tests | `python -m unittest discover -s tests -v` |
+| Toy prototype check | `python run_phase0_demo.py` |
+| Fetch / build external tables | `python scripts/fetch_external_benchmarks.py`, `python scripts/build_external_tables.py` |
+| Experimental validation (Ishii, Yao, Millard) | `python scripts/validate_exp_ecoli.py` |
+| Stage dataset package | `python scripts/pack_hf_release.py [--out-dir hf_release/OpenFEC-Bench]` |
+
+Sweep drivers are in `openfec/phase3_extra.py` and `openfec/multispecies.py`; the full sweeps were run on multiple local workers.
+
+## Repository layout
 
 ```text
-openfec/         Core FEC-MPC engine, COBRApy adapter, COBRA-k bridge, external data loaders, plotting
-scripts/         External benchmark fetchers, curated table builders, exp validation, HF release packer
-track2/          GPR/UniProt/PubChem mapping and zero-leakage evaluation helpers (appendix/calibration)
-notebooks/       Colab Pro GPU notebooks for CatPred inference
-data/external/   Curated iCH360, Park 2016 + Bennett 2009 concentrations, GotEnzymes2 BiGG tables
-results/         Committed Phase 0–3 & Stage 2 CSVs, JSON summaries, SciML NPZs, and PNG figures
-docs/            Draft community discussions
-tests/           46 unit tests covering adapter, COBRA-k bridge, external data, and dual-track pipelines
+openfec/    FEC-MPC engine, COBRApy adapter, COBRA-k bridge, data loaders, plotting
+scripts/    external data fetch/build, experimental validation, release packer
+track2/     GPR/UniProt/PubChem mapping helpers
+data/       external curated tables (see data/README.md)
+results/    CSV/JSON/NPZ/PNG outputs and dataset card
+docs/       detailed results, draft community posts
+tests/      unit tests
 ```
 
----
+## Third-party data
 
-## References
+Curated tables in `data/external/` derive from published datasets (Park 2016, Bennett 2009, iCH360, GotEnzymes2, Ishii 2007, Yao 2011, Millard 2021). Sources and licensing are listed in [data/README.md](data/README.md).
 
-- **Xiao, F., Li, J. S., & Doyle, J. C.** (2023). *Flux exponent control predicts metabolic dynamics from network structure*. ACC 2023 (`chemaoxfz/FEC-ACC-202303`).
-- **Ebrahim, A., et al.** (2013). *COBRApy: COnstraints-Based Reconstruction and Analysis for Python*. BMC Systems Biology.
-- **Klamt Lab** (2026). *COBRA-k: Unified constraint-based kinetic and thermodynamic modeling*. Science Advances (`klamt-lab/COBRA-k`).
-- **Corrao, M., et al.** (2024). *iCH360: A streamlined, high-fidelity core metabolic model of E. coli*.
-- **Boorla, V. S., & Maranas, C. D.** (2025). *CatPred: A comprehensive framework for deep learning in vitro enzyme kinetic parameters*. Nature Communications (`maranasgroup/CatPred`).
-- **Li Lab / Tsinghua** (2026). *GotEnzymes2: Precomputed enzyme kinetic parameters across the tree of life*. Nucleic Acids Research.
-- **Park, J. O., et al.** (2016). *Metabolite concentrations, fluxes and free energies imply efficient enzyme usage*. Nature Chemical Biology.
-- **Bennett, B. D., et al.** (2009). *Absolute metabolite concentrations and implied enzyme active site occupancy in Escherichia coli*. Nature Chemical Biology.
-- **Ishii, N., et al.** (2007). *Multiple high-throughput analyses monitor the response of E. coli to perturbations*. Science.
-- **Yao, R., et al.** (2011). *Effects of growth rate on metabolism of E. coli BW25113*.
-- **Millard, P., et al.** (2021). *Control and regulation of acetate overflow in Escherichia coli*. eLife.
+## Citation and license
 
----
+```bibtex
+@misc{openfecbench2026,
+  title = {OpenFEC-Bench: Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
+  year  = {2026},
+  note  = {Version 0.1.0-alpha}
+}
+```
 
-## License
+Primary references: Xiao, Li & Doyle (2023), *Flux exponent control predicts metabolic dynamics from network structure*, ACC 2023 (`chemaoxfz/FEC-ACC-202303`); Ebrahim et al. (2013), COBRApy, BMC Systems Biology; Klamt lab, COBRA-k (`klamt-lab/COBRA-k`); Boorla & Maranas, CatPred (`maranasgroup/CatPred`). Remaining references are in [data/README.md](data/README.md) and [docs/RESULTS.md](docs/RESULTS.md).
 
-**All Rights Reserved** — Non-Commercial Academic Viewing & Evaluation Only (see [LICENSE](LICENSE)). This first release (`v0.1.0-alpha`) does not grant commercial, redistribution, or derivative rights without prior written permission; a more permissive license may be adopted in future releases. See individual upstream repositories (`FEC-ACC-202303`, `COBRA-k`, `CatPred`, `GotEnzymes2`, BiGG Models) for their respective dataset and model licenses.
+License: All Rights Reserved, non-commercial academic evaluation only. Third-party datasets keep their original licenses.

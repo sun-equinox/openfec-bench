@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import logging
 from typing import Any, Mapping, Sequence
 
 import numpy as np
 
 from .core import FECSystem
+
+logger = logging.getLogger(__name__)
 
 
 def michaelis_menten_elasticity(x_over_km: float | np.ndarray) -> float | np.ndarray:
@@ -27,18 +30,19 @@ def sample_kinetic_draw(
     pfk_atp_range: tuple[float, float] = (-1.2, 0.8),
     pyk_fbp_range: tuple[float, float] = (0.0, 1.2),
     headroom_range: tuple[float, float] = (1.2, 3.0),
-    preserve_capped_threshold: float = 0.60,
+    preserve_capped_threshold: float | None = None,
 ) -> tuple[FECSystem, dict[str, float]]:
     """Sample a randomized kinetic parameter set within feasible elasticity/headroom bounds.
 
-    Because base_sys.x0 == 1 (log(x0) == 0), scaling HA and u_max preserves the exact
-    steady-state operating point (x0, u0).
+    Recalibrates ``v_std`` after modifying ``HA`` so the steady-state operating point
+    ``(x0, u0)`` is preserved even when ``x0 != 1``.
     """
+    v_ref = base_sys.flux(base_sys.x0, base_sys.u0)
     HA_new = base_sys.HA.copy()
     u_max_new = (
         base_sys.u_max.copy()
         if base_sys.u_max is not None
-        else np.full(base_sys.nu, 2.5, dtype=float)
+        else base_sys.u0 * 5.0
     )
 
     sampled_eps: list[float] = []
@@ -76,7 +80,12 @@ def sample_kinetic_draw(
     log_lo, log_hi = np.log(float(headroom_range[0])), np.log(float(headroom_range[1]))
     headrooms: list[float] = []
     for j in range(base_sys.nu):
-        if u_max_new[j] > preserve_capped_threshold:
+        cap_thresh = (
+            float(base_sys.u0[j] * 1.2)
+            if preserve_capped_threshold is None
+            else float(preserve_capped_threshold)
+        )
+        if u_max_new[j] > cap_thresh:
             hr = float(np.exp(rng.uniform(log_lo, log_hi)))
             u_max_new[j] = float(base_sys.u0[j] * hr)
             headrooms.append(hr)
@@ -87,7 +96,13 @@ def sample_kinetic_draw(
         "pyk_fbp_elasticity": pyk_fbp_val,
         "median_headroom": float(np.median(headrooms)) if headrooms else 1.0,
     }
-    new_sys = replace(base_sys, HA=HA_new, u_max=u_max_new)
+    new_sys = replace(
+        base_sys,
+        HA=HA_new,
+        u_max=u_max_new,
+        metadata=dict(base_sys.metadata),
+    )
+    new_sys.recalibrate_v_std(v_ref)
     return new_sys, draw_summary
 
 
@@ -103,12 +118,17 @@ def apply_kinetic_table(
       - ``km_mM`` (with optional ``substrate_id`` and optional ``x_mM``)
       - ``vmax_ratio`` (ratio of kcat*E_max / v_ref, used to set u_max)
       - ``allosteric_met`` + ``allosteric_elasticity``
+
+    Recalibrates ``v_std`` so the steady-state point ``(x0, u0)`` is preserved, logs a
+    warning if unknown IDs are skipped, and stores a summary in
+    ``metadata['kinetic_table_report']``.
     """
+    v_ref = base_sys.flux(base_sys.x0, base_sys.u0)
     HA_new = base_sys.HA.copy()
     u_max_new = (
         base_sys.u_max.copy()
         if base_sys.u_max is not None
-        else np.full(base_sys.nu, 2.5, dtype=float)
+        else base_sys.u0 * 5.0
     )
     rxn_idx = base_sys.metadata.get("flux_index") or {
         r: j for j, r in enumerate(base_sys.flux_names)
@@ -116,10 +136,22 @@ def apply_kinetic_table(
     met_idx = base_sys.metadata.get("state_index") or {
         m: i for i, m in enumerate(base_sys.state_names)
     }
+    ctrl_idx = base_sys.metadata.get("control_index") or (
+        rxn_idx if base_sys.nu == base_sys.nv else {}
+    )
+
+    n_applied_km = 0
+    n_applied_vmax = 0
+    n_applied_allo = 0
+    skipped_reactions: list[str] = []
+    skipped_substrates: list[tuple[str, str]] = []
+    skipped_allosteric: list[tuple[str, str]] = []
+    skipped_vmax_uncontrolled: list[str] = []
 
     for row in rows:
         rid = str(row["reaction_id"])
         if rid not in rxn_idx:
+            skipped_reactions.append(rid)
             continue
         j = rxn_idx[rid]
 
@@ -132,21 +164,61 @@ def apply_kinetic_table(
             eps = float(michaelis_menten_elasticity(x_val / km_val))
             sub_id = row.get("substrate_id")
             if sub_id is not None:
-                if str(sub_id) in met_idx:
-                    HA_new[j, met_idx[str(sub_id)]] = eps
+                sid = str(sub_id)
+                if sid in met_idx:
+                    HA_new[j, met_idx[sid]] = eps
+                    n_applied_km += 1
+                else:
+                    skipped_substrates.append((rid, sid))
             else:
                 pos_idx = np.where(HA_new[j, :] > 0.0)[0]
                 if pos_idx.size > 0:
                     HA_new[j, pos_idx] *= eps
+                    n_applied_km += 1
 
         vmax_ratio = row.get("vmax_ratio")
         if vmax_ratio is not None:
-            ratio = max(1.01, float(vmax_ratio))
-            u_max_new[j] = float(base_sys.u0[j] * ratio)
+            if rid in ctrl_idx:
+                k = ctrl_idx[rid]
+                ratio = max(1.01, float(vmax_ratio))
+                u_max_new[k] = float(base_sys.u0[k] * ratio)
+                n_applied_vmax += 1
+            else:
+                skipped_vmax_uncontrolled.append(rid)
 
         allo_met = row.get("allosteric_met")
         allo_eps = row.get("allosteric_elasticity")
-        if allo_met is not None and allo_eps is not None and str(allo_met) in met_idx:
-            HA_new[j, met_idx[str(allo_met)]] = float(allo_eps)
+        if allo_met is not None and allo_eps is not None:
+            amid = str(allo_met)
+            if amid in met_idx:
+                HA_new[j, met_idx[amid]] = float(allo_eps)
+                n_applied_allo += 1
+            else:
+                skipped_allosteric.append((rid, amid))
 
-    return replace(base_sys, HA=HA_new, u_max=u_max_new)
+    if skipped_reactions or skipped_substrates or skipped_allosteric or skipped_vmax_uncontrolled:
+        logger.warning(
+            "apply_kinetic_table skipped entries on '%s': "
+            "%d unknown reactions, %d unknown substrates, %d unknown allosteric mets, "
+            "%d uncontrolled vmax_ratio entries.",
+            base_sys.name,
+            len(skipped_reactions),
+            len(skipped_substrates),
+            len(skipped_allosteric),
+            len(skipped_vmax_uncontrolled),
+        )
+
+    meta = dict(base_sys.metadata)
+    meta["kinetic_table_report"] = {
+        "n_rows": len(rows),
+        "n_applied_km": n_applied_km,
+        "n_applied_vmax": n_applied_vmax,
+        "n_applied_allo": n_applied_allo,
+        "skipped_reactions": skipped_reactions,
+        "skipped_substrates": skipped_substrates,
+        "skipped_allosteric": skipped_allosteric,
+        "skipped_vmax_uncontrolled": skipped_vmax_uncontrolled,
+    }
+    new_sys = replace(base_sys, HA=HA_new, u_max=u_max_new, metadata=meta)
+    new_sys.recalibrate_v_std(v_ref)
+    return new_sys

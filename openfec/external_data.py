@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,11 +22,11 @@ SCHMIDT_CSV = EXTERNAL_DIR / "proteome_ecoli_schmidt.csv"
 EXP_VAL_CSV = EXTERNAL_DIR / "exp_validation_ecoli.csv"
 COVERAGE_JSON = EXTERNAL_DIR / "external_coverage_report.json"
 
-_COMP_SUFFIX_RE = re.compile(r"_[a-z]$")
+_COMP_SUFFIX_RE = re.compile(r"(?:_[a-z]\d?|\[[a-zA-Z0-9_]+\])$")
 
 
 def strip_compartment(met_id: str) -> str:
-    """Strip a trailing BiGG single-letter compartment suffix (e.g. 'atp_c' -> 'atp')."""
+    """Strip a trailing BiGG ('_c'), ModelSEED ('_c0'), or bracket ('[c]') compartment suffix."""
     return _COMP_SUFFIX_RE.sub("", str(met_id).strip())
 
 
@@ -84,10 +85,7 @@ def load_domain_median_concentration(
     conc_map = load_curated_concentrations(organism, path=path, include_base_ids=False)
     if not conc_map:
         raise ValueError(f"No positive curated concentrations found for organism={organism!r}")
-    vals = sorted(conc_map.values())
-    n = len(vals)
-    mid = n // 2
-    return float(vals[mid] if n % 2 == 1 else 0.5 * (vals[mid - 1] + vals[mid]))
+    return float(np.median(list(conc_map.values())))
 
 
 def lookup_concentration(

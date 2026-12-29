@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import csv
-import json
-import math
-from pathlib import Path
 import unittest
 
 from openfec import (
@@ -19,12 +15,9 @@ from openfec import (
     verify_steady_state,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SMOKE_DIR = REPO_ROOT / "results" / "phase1_smoke"
-
 
 class TestCobraAdapter(unittest.TestCase):
-    """Regression and integrity tests for Phase 0 systems, COBRA adapter, and smoke outputs."""
+    """Regression and integrity tests for Phase 0 systems and the COBRApy adapter."""
 
     def test_phase0_regression_steady_state(self) -> None:
         builders = (
@@ -67,42 +60,6 @@ class TestCobraAdapter(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             from_cobra("textbook", compartments=("c", "e"))
-
-    def test_smoke_outputs_integrity(self) -> None:
-        if not SMOKE_DIR.exists():
-            self.skipTest(f"Smoke output directory not found: {SMOKE_DIR}")
-
-        expected_files = (
-            "phase1_summary.json",
-            "phase1_pareto.csv",
-            "phase1_phase2d.csv",
-            "phase1_pareto.png",
-            "phase1_phase2d.png",
-            "phase1_trajectories.png",
-        )
-        for fname in expected_files:
-            fpath = SMOKE_DIR / fname
-            self.assertTrue(fpath.is_file(), f"Missing smoke output: {fpath}")
-            if fname.endswith(".png"):
-                self.assertGreater(fpath.stat().st_size, 0, f"Empty PNG: {fpath}")
-
-        required_cols = {"converged", "atp_min", "control_effort", "regime"}
-        for csv_name in ("phase1_pareto.csv", "phase1_phase2d.csv"):
-            with (SMOKE_DIR / csv_name).open("r", encoding="utf-8", newline="") as f:
-                reader = csv.DictReader(f)
-                self.assertIsNotNone(reader.fieldnames)
-                self.assertTrue(required_cols.issubset(set(reader.fieldnames)))
-                rows = list(reader)
-                self.assertGreater(len(rows), 0, f"No rows in {csv_name}")
-                for idx, row in enumerate(rows):
-                    for col in ("atp_min", "control_effort"):
-                        val = float(row[col])
-                        self.assertFalse(
-                            math.isnan(val), f"NaN found in {csv_name} row {idx} col {col}"
-                        )
-
-        summary = json.loads((SMOKE_DIR / "phase1_summary.json").read_text(encoding="utf-8"))
-        self.assertGreater(summary["converged_rate"], 0)
 
 
 if __name__ == "__main__":

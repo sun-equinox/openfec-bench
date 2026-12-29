@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
 import osqp
@@ -56,12 +56,76 @@ class FECSystem:
         self.v_std = np.asarray(self.v_std, dtype=float)
         self.x0 = np.asarray(self.x0, dtype=float)
         self.u0 = np.asarray(self.u0, dtype=float)
-        self.x_min = np.asarray(self.x_min, dtype=float)
-        self.x_max = np.asarray(self.x_max, dtype=float)
+        self._validate()
+
+    def _validate(self) -> None:
+        """Check matrix shapes, broadcast bounds and require strictly positive x0/u0."""
+        if self.S.ndim != 2:
+            raise ValueError(f"S must be 2-D (nx, nv); got shape {self.S.shape}.")
+        nx, nv = self.S.shape
+        if self.Sw.ndim != 2 or self.Sw.shape[0] != nx:
+            raise ValueError(f"Sw must have shape ({nx}, nw); got {self.Sw.shape}.")
+        if self.HA.shape != (nv, nx):
+            raise ValueError(f"HA must have shape ({nv}, {nx}); got {self.HA.shape}.")
+        if self.HB.ndim != 2 or self.HB.shape[0] != nv:
+            raise ValueError(f"HB must have shape ({nv}, nu); got {self.HB.shape}.")
+        nu = self.HB.shape[1]
+        if self.v_std.shape != (nv,):
+            raise ValueError(f"v_std must have shape ({nv},); got {self.v_std.shape}.")
+        if self.x0.shape != (nx,):
+            raise ValueError(f"x0 must have shape ({nx},); got {self.x0.shape}.")
+        if self.u0.shape != (nu,):
+            raise ValueError(f"u0 must have shape ({nu},); got {self.u0.shape}.")
+        for label, arr in (("S", self.S), ("Sw", self.Sw), ("HA", self.HA), ("HB", self.HB), ("v_std", self.v_std)):
+            if not np.all(np.isfinite(arr)):
+                raise ValueError(f"{label} contains non-finite entries.")
+        if not (np.all(np.isfinite(self.x0)) and np.all(self.x0 > 0.0)):
+            raise ValueError("x0 must be finite and strictly positive (log-coordinates).")
+        if not (np.all(np.isfinite(self.u0)) and np.all(self.u0 > 0.0)):
+            raise ValueError("u0 must be finite and strictly positive (log-coordinates).")
+        self.x_min = self._as_bound(self.x_min, nx, "x_min")
+        self.x_max = self._as_bound(self.x_max, nx, "x_max")
         if self.u_min is not None:
-            self.u_min = np.asarray(self.u_min, dtype=float)
+            self.u_min = self._as_bound(self.u_min, nu, "u_min")
         if self.u_max is not None:
-            self.u_max = np.asarray(self.u_max, dtype=float)
+            self.u_max = self._as_bound(self.u_max, nu, "u_max")
+        if self.len_mismatch(self.state_names, nx) or self.len_mismatch(self.flux_names, nv):
+            raise ValueError(
+                f"state_names/flux_names lengths ({len(self.state_names)}, {len(self.flux_names)}) "
+                f"must match (nx, nv) = ({nx}, {nv})."
+            )
+
+    @staticmethod
+    def len_mismatch(names: Sequence[str] | None, n: int) -> bool:
+        return names is not None and len(names) != n
+
+    @staticmethod
+    def _as_bound(arr: Any, n: int, label: str) -> np.ndarray:
+        out = np.asarray(arr, dtype=float)
+        if out.ndim == 0:
+            return np.full(n, float(out), dtype=float)
+        if out.shape != (n,):
+            raise ValueError(f"{label} must be a scalar or have shape ({n},); got {out.shape}.")
+        return out.copy()
+
+    def recalibrate_v_std(self, v_ref: np.ndarray | None = None) -> np.ndarray:
+        """Rescale ``v_std`` so that ``flux(x0, u0) == v_ref`` exactly (in place).
+
+        Call after any edit of ``HA``/``HB`` so the steady state is preserved even when
+        ``x0 != 1``. ``v_ref`` defaults to ``metadata['v_ref']`` when present, otherwise
+        to the flux at (x0, u0) evaluated with the current ``v_std`` (i.e. call it with the
+        pre-edit flux to keep the reference point).
+        """
+        if v_ref is None:
+            v_ref = self.metadata.get("v_ref") if self.metadata else None
+        if v_ref is None:
+            raise ValueError("recalibrate_v_std needs v_ref (none passed and metadata['v_ref'] missing).")
+        v_ref = np.asarray(v_ref, dtype=float)
+        if v_ref.shape != (self.nv,):
+            raise ValueError(f"v_ref must have shape ({self.nv},); got {v_ref.shape}.")
+        expo = self.HA @ np.log(self.x0) + self.HB @ np.log(self.u0)
+        self.v_std = v_ref / np.exp(expo)
+        return self.v_std
 
     @property
     def nx(self) -> int:
@@ -79,6 +143,7 @@ class FECSystem:
         return np.atleast_1d(np.asarray(self.w_func(t), dtype=float))
 
     def flux(self, x: np.ndarray, u: np.ndarray) -> np.ndarray:
+        # Values are clamped at 1e-12 before the log to stay finite on non-positive input.
         log_x = np.log(np.maximum(x, 1e-12))
         log_u = np.log(np.maximum(u, 1e-12))
         return self.v_std * np.exp(self.HA @ log_x + self.HB @ log_u)
@@ -91,27 +156,31 @@ class FECSystem:
     def linearize_continuous(
         self, x: np.ndarray, u: np.ndarray, w: np.ndarray
     ) -> tuple[sp.csc_matrix, sp.csc_matrix, np.ndarray]:
-        """Return sparse continuous-time Jacobian (Ac, Bc, bc) in fold-change coordinates."""
-        v = self.flux(x, u)
-        f0 = self.S @ v + self.Sw @ w
-        inv_x = 1.0 / np.maximum(x, 1e-12)
-        Ac = (inv_x[:, None] * self.S) @ (v[:, None] * self.HA)
-        Bc = (inv_x[:, None] * self.S) @ (v[:, None] * self.HB)
-        bc = inv_x * f0
+        """Return continuous-time Jacobian (Ac, Bc, bc) of d(log x)/dt = f(x,u,w)/x.
+
+        d/d(log x_j) [f_i/x_i] = (1/x_i) sum_k S_ik v_k HA_kj - delta_ij f_i/x_i, so the
+        ``- diag(bc)`` term is required whenever the linearization point is off steady state.
+        """
+        Ac, Bc, bc = self._jacobian_dense(x, u, w)
         return sp.csc_matrix(Ac), sp.csc_matrix(Bc), bc
+
+    def _jacobian_dense(
+        self, x: np.ndarray, u: np.ndarray, w: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        v = self.flux(x, u)
+        f0 = self.S @ v + self.Sw @ np.atleast_1d(np.asarray(w, dtype=float))
+        inv_x = 1.0 / np.maximum(x, 1e-12)
+        bc = inv_x * f0
+        Ac = (inv_x[:, None] * self.S) @ (v[:, None] * self.HA) - np.diag(bc)
+        Bc = (inv_x[:, None] * self.S) @ (v[:, None] * self.HB)
+        return Ac, Bc, bc
 
     def linearize_discretize(
         self, dt: float, x: np.ndarray, u: np.ndarray, w: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Exact zero-order-hold discretization in fold-change variables via Van Loan."""
         nx = self.nx
-        v = self.flux(x, u)
-        f0 = self.S @ v + self.Sw @ w
-        inv_x = 1.0 / np.maximum(x, 1e-12)
-
-        Ac = (inv_x[:, None] * self.S) @ (v[:, None] * self.HA)
-        Bc = (inv_x[:, None] * self.S) @ (v[:, None] * self.HB)
-        bc = inv_x * f0
+        Ac, Bc, bc = self._jacobian_dense(x, u, w)
 
         M = np.zeros((2 * nx, 2 * nx), dtype=float)
         M[:nx, :nx] = Ac * dt
@@ -125,11 +194,20 @@ class FECSystem:
         return Ad, Bd, bd
 
 
+DEFAULT_OSQP_SETTINGS: dict[str, Any] = {
+    "verbose": False,
+    "eps_abs": 1e-6,
+    "eps_rel": 1e-6,
+    "max_iter": 4000,
+    "polishing": True,
+}
+
+
 class FECMPCController:
     """Direct sparse OSQP receding-horizon controller in fold-change coordinates.
 
     Decision vector:
-        z = [dlogx_0..dlogx_N, dlogu_0..dlogu_{N-1}, s_0..s_{N-1}]
+        z = [dlogx_0..dlogx_N, dlogu_0..dlogu_{N-1}, s_1..s_N]
     """
 
     def __init__(
@@ -142,6 +220,7 @@ class FECMPCController:
         max_step_dlogu: float | None = 0.5,
         slack_weight: float = 1e5,
         discretization: str = "van_loan",
+        osqp_settings: Mapping[str, Any] | None = None,
     ) -> None:
         if discretization not in ("van_loan", "implicit_euler"):
             raise ValueError(f"Unknown discretization '{discretization}'.")
@@ -152,11 +231,18 @@ class FECMPCController:
         self.nu = system.nu
         self.max_step_dlogu = max_step_dlogu
         self.discretization = discretization
+        self.osqp_settings: dict[str, Any] = dict(DEFAULT_OSQP_SETTINGS)
+        if osqp_settings is not None:
+            self.osqp_settings.update(osqp_settings)
 
         Q = np.asarray(Q, dtype=float)
         R = np.asarray(R, dtype=float)
         self.Q = np.diag(Q) if Q.ndim == 1 else Q
         self.R = np.diag(R) if R.ndim == 1 else R
+        if self.Q.shape != (self.nx, self.nx):
+            raise ValueError(f"Q must have shape ({self.nx}, {self.nx}); got {self.Q.shape}.")
+        if self.R.shape != (self.nu, self.nu):
+            raise ValueError(f"R must have shape ({self.nu}, {self.nu}); got {self.R.shape}.")
 
         nx, nu, N = self.nx, self.nu, self.N
         self.nz_x = nx * (N + 1)
@@ -165,9 +251,10 @@ class FECMPCController:
         self.nz = self.nz_x + self.nz_u + self.nz_s
 
         # Build constant upper-triangular sparse Hessian P once (exact match to 1/2 z^T P z).
+        # Weight predicted states dlogx_1..dlogx_N (dlogx_0 is fixed to 0).
         Q_sp = sp.csc_matrix(2.0 * self.Q)
         P_x = sp.block_diag(
-            [sp.kron(sp.eye(N, format="csc"), Q_sp, format="csc"), sp.csc_matrix((nx, nx))],
+            [sp.csc_matrix((nx, nx)), sp.kron(sp.eye(N, format="csc"), Q_sp, format="csc")],
             format="csc",
         )
 
@@ -188,10 +275,12 @@ class FECMPCController:
         self._init_block = sp.hstack(
             [sp.eye(nx, format="csc"), sp.csc_matrix((nx, self.nz - nx))], format="csc"
         )
+        # Soft x_min applies to predicted states k=1..N: dlogx_k + s_k >= log(x_min) - logx_init.
         self._slack_block = sp.hstack(
             [
+                sp.csc_matrix((N * nx, nx)),
                 sp.eye(N * nx, format="csc"),
-                sp.csc_matrix((N * nx, nx + self.nz_u)),
+                sp.csc_matrix((N * nx, self.nz_u)),
                 sp.eye(N * nx, format="csc"),
             ],
             format="csc",
@@ -236,7 +325,7 @@ class FECMPCController:
 
         q = np.zeros(self.nz, dtype=float)
         q_step = 2.0 * (self.Q @ (logx_init - logx_r))
-        q[: N * nx] = np.tile(q_step, N)
+        q[nx : (N + 1) * nx] = np.tile(q_step, N)
 
         I_N = sp.eye(N, format="csc")
         if self.discretization == "implicit_euler":
@@ -247,7 +336,6 @@ class FECMPCController:
             ) - sp.hstack([sp.eye(N * nx, format="csc"), self._dyn_pad_k], format="csc")
             dyn_u = -sp.kron(I_N, self.dt_pred * Bc_sp, format="csc")
             bb_rep = np.tile(self.dt_pred * bc, N)
-            osqp_tol, use_polish = 1e-5, False
         else:
             Ad, Bd, bb = self.system.linearize_discretize(self.dt_pred, x_now, u_now, w_now)
             dyn_x = self._dyn_eye_next - sp.hstack(
@@ -255,19 +343,18 @@ class FECMPCController:
             )
             dyn_u = -sp.kron(I_N, sp.csc_matrix(Bd), format="csc")
             bb_rep = np.tile(bb, N)
-            osqp_tol, use_polish = 1e-6, True
         dyn_block = sp.hstack([dyn_x, dyn_u, self._zero_s], format="csc")
 
-        # Soft state lower bound: dlogx_k + s_k >= log(x_min) - logx_init
+        # Soft state lower bound for k=1..N: dlogx_k + s_k >= log(x_min) - logx_init
         l_slack_step = np.where(self._has_x_min, self._log_x_min - logx_init, -np.inf)
         l_slack = np.tile(l_slack_step, N)
         u_slack = np.full(N * nx, np.inf, dtype=float)
 
-        # Box bounds on z
+        # Box bounds on z; hard x_max applies to predicted states k=1..N (not k=0).
         lb = np.full(self.nz, -np.inf, dtype=float)
         ub = np.full(self.nz, np.inf, dtype=float)
         ub_x_step = np.where(self._has_x_max, self._log_x_max - logx_init, np.inf)
-        ub[: N * nx] = np.tile(ub_x_step, N)
+        ub[nx : (N + 1) * nx] = np.tile(ub_x_step, N)
 
         lb_u_step = np.full(nu, -np.inf, dtype=float)
         ub_u_step = np.full(nu, np.inf, dtype=float)
@@ -287,21 +374,13 @@ class FECMPCController:
         u = np.concatenate([np.zeros(nx), bb_rep, u_slack, ub])
 
         solver = osqp.OSQP()
-        solver.setup(
-            P=self.P,
-            q=q,
-            A=A,
-            l=l,
-            u=u,
-            verbose=False,
-            eps_abs=osqp_tol,
-            eps_rel=osqp_tol,
-            max_iter=4000,
-            polishing=use_polish,
-        )
-        res = solver.solve()
+        solver.setup(P=self.P, q=q, A=A, l=l, u=u, **self.osqp_settings)
+        try:
+            res = solver.solve(raise_error=False)
+        except TypeError:
+            res = solver.solve()
         if res.info.status_val not in (1, 2) or res.x is None:
-            return np.zeros_like(u_now), True, 0.0
+            return np.zeros_like(u_now), True, float("nan")
 
         dlogu0 = np.asarray(res.x[self.nz_x : self.nz_x + nu], dtype=float)
         slack_max = float(np.max(res.x[self.nz_x + self.nz_u :]))
@@ -341,6 +420,7 @@ def simulate_fec(
     max_step_dlogu: float | None = 0.5,
     dt_pred: float | None = None,
     discretization: str = "van_loan",
+    osqp_settings: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run closed-loop FEC-MPC simulation and compute dynamic metrics."""
     ctrl = FECMPCController(
@@ -349,15 +429,16 @@ def simulate_fec(
         T_horizon=T_horizon,
         max_step_dlogu=max_step_dlogu,
         discretization=discretization,
+        osqp_settings=osqp_settings,
     )
     nsim = int(round((t_end - t_init) / dt))
     t_arr = t_init + dt * np.arange(nsim + 1)
 
-    x_traj = np.zeros((system.nx, nsim + 1), dtype=float)
-    u_traj = np.zeros((system.nu, nsim + 1), dtype=float)
-    v_traj = np.zeros((system.nv, nsim + 1), dtype=float)
+    x_traj = np.full((system.nx, nsim + 1), np.nan, dtype=float)
+    u_traj = np.full((system.nu, nsim + 1), np.nan, dtype=float)
+    v_traj = np.full((system.nv, nsim + 1), np.nan, dtype=float)
     nw = system.Sw.shape[1]
-    w_traj = np.zeros((nw, nsim + 1), dtype=float)
+    w_traj = np.full((nw, nsim + 1), np.nan, dtype=float)
 
     x_now = system.x0.copy()
     u_now = system.u0.copy()
@@ -368,13 +449,18 @@ def simulate_fec(
 
     converged = True
     max_slack = 0.0
+    last_idx = 0
     for i in range(nsim):
         t = float(t_arr[i])
         du, stop_flag, slack = ctrl.step(t, x_now, u_now)
-        max_slack = max(max_slack, slack)
         if stop_flag:
             converged = False
+            if np.isnan(slack):
+                max_slack = float("nan")
+            else:
+                max_slack = max(max_slack, slack)
             break
+        max_slack = max(max_slack, slack)
         u_next = np.maximum(u_now + du, 1e-12)
         if system.u_min is not None:
             u_next = np.maximum(u_next, system.u_min)
@@ -417,25 +503,48 @@ def simulate_fec(
             x_cand = sol.y[:, -1]
 
         x_now = x_cand
-        x_traj[:, i + 1] = x_now
-        u_traj[:, i + 1] = u_now
-        v_traj[:, i + 1] = system.flux(x_now, u_now)
-        w_traj[:, i + 1] = system.eval_w(float(t_arr[i + 1]))
+        last_idx = i + 1
+        x_traj[:, last_idx] = x_now
+        u_traj[:, last_idx] = u_now
+        v_traj[:, last_idx] = system.flux(x_now, u_now)
+        w_traj[:, last_idx] = system.eval_w(float(t_arr[last_idx]))
 
-    post = t_arr >= t_disturb
-    key_post = x_traj[key_state_idx, post]
-    t_post = t_arr[post]
+    x_valid = x_traj[:, : last_idx + 1]
+    u_valid = u_traj[:, : last_idx + 1]
+    t_valid = t_arr[: last_idx + 1]
+
+    post = t_valid >= t_disturb
     xr_end = float(np.asarray(system.xr_func(t_end), dtype=float)[key_state_idx])
-    dlogu_diff = np.diff(np.log(np.maximum(u_traj, 1e-12)), axis=1) / dt
-    effort = float(np.sum(dlogu_diff**2) * dt)
+    if u_valid.shape[1] >= 2:
+        dlogu_diff = np.diff(np.log(np.maximum(u_valid, 1e-12)), axis=1) / dt
+        effort = float(np.sum(dlogu_diff**2) * dt)
+    else:
+        effort = 0.0 if converged else float("nan")
 
-    outside = np.where(np.abs(key_post - xr_end) > 0.02 * max(abs(xr_end), 1e-6))[0]
-    settling_time = float(t_post[outside[-1]] - t_disturb) if outside.size else 0.0
+    if np.any(post):
+        key_post = x_valid[key_state_idx, post]
+        t_post = t_valid[post]
+        key_state_min_post = float(np.min(key_post))
+        key_state_p2p_post = float(np.max(key_post) - np.min(key_post))
+        outside = np.where(np.abs(key_post - xr_end) > 0.02 * max(abs(xr_end), 1e-6))[0]
+        if not converged:
+            settling_time = float("nan")
+        elif outside.size == 0:
+            settling_time = 0.0
+        elif outside[-1] == len(t_post) - 1:
+            settling_time = float("nan")
+        else:
+            settling_time = float(t_post[outside[-1]] - t_disturb)
+    else:
+        key_state_min_post = float("nan")
+        key_state_p2p_post = float("nan")
+        settling_time = float("nan")
+
     max_bound_viol = float(
         np.max(
             np.maximum(
                 0.0,
-                np.where(np.isfinite(system.x_min)[:, None], system.x_min[:, None] - x_traj, 0.0),
+                np.where(np.isfinite(system.x_min)[:, None], system.x_min[:, None] - x_valid, 0.0),
             )
         )
     )
@@ -444,8 +553,8 @@ def simulate_fec(
         "converged": converged,
         "max_slack": max_slack,
         "max_x_min_violation": max_bound_viol,
-        "key_state_min_post": float(np.min(key_post)),
-        "key_state_p2p_post": float(np.max(key_post) - np.min(key_post)),
+        "key_state_min_post": key_state_min_post,
+        "key_state_p2p_post": key_state_p2p_post,
         "settling_time_2pct": settling_time,
         "control_effort": effort,
     }

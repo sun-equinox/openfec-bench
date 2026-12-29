@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from ._mpl_style import ensure_agg_backend, save_figure
 
 MODEL_COLORS = {
     "CatPred": "#b2182b",
@@ -27,6 +25,7 @@ def plot_ood_benchmark(
     is_synthetic: bool = False,
 ) -> None:
     """2-panel figure: OOD RMSE by sequence-identity bin + CatPred epistemic calibration."""
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.8))
 
     # Panel A: RMSE across sequence-identity bins for Km (solid) and kcat (dashed)
@@ -73,8 +72,7 @@ def plot_ood_benchmark(
     tag = " [SYNTHETIC DRY-RUN]" if is_synthetic else ""
     fig.suptitle(f"OpenBiGG-Kinetics: Multi-Model OOD Evaluation & Calibration{tag}", fontsize=12.0)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)
 
 
 def plot_disagreement_atlas(
@@ -84,6 +82,7 @@ def plot_disagreement_atlas(
     is_synthetic: bool = False,
 ) -> None:
     """2-panel figure: cross-model disagreement (or single-model epistemic unc.) by species & pathway."""
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.9))
     has_multi = df_consensus_km["cross_model_std"].dropna().gt(0).any()
     metric_col = "cross_model_std" if has_multi else "sd_epistemic"
@@ -127,5 +126,4 @@ def plot_disagreement_atlas(
     tag = " [SYNTHETIC DRY-RUN]" if is_synthetic else ""
     fig.suptitle(f"OpenBiGG-Kinetics: {sup_kind}{tag}", fontsize=12.0)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)

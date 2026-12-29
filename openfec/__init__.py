@@ -1,11 +1,25 @@
-"""OpenFEC-Bench Phase 0 prototype package."""
+"""OpenFEC-Bench: Flux Exponent Control (FEC) modeling and MPC benchmark suite."""
+
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
+
+try:
+    __version__ = _pkg_version("openfec-bench")
+except PackageNotFoundError:
+    __version__ = "0.1.0a0"
 
 from .cobra_adapter import (
     build_ecoli_core_overflow,
     from_cobra,
+    load_cobra_model,
     solve_cobra_pfba_baseline,
 )
-from .core import FECMPCController, FECSystem, simulate_fec, solve_static_fba
+from .core import (
+    DEFAULT_OSQP_SETTINGS,
+    FECMPCController,
+    FECSystem,
+    simulate_fec,
+    solve_static_fba,
+)
 from .kinetics import (
     apply_kinetic_table,
     michaelis_menten_elasticity,
@@ -20,11 +34,14 @@ from .systems import (
 )
 
 __all__ = [
+    "__version__",
+    "DEFAULT_OSQP_SETTINGS",
     "FECSystem",
     "FECMPCController",
     "simulate_fec",
     "solve_static_fba",
     "from_cobra",
+    "load_cobra_model",
     "build_ecoli_core_overflow",
     "solve_cobra_pfba_baseline",
     "michaelis_menten_elasticity",

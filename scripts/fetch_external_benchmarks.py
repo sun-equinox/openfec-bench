@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import importlib.metadata
 import json
 import sys
 import time
@@ -50,7 +52,12 @@ BIGG_TO_KEGG_ORG: dict[str, str] = {
 }
 
 GE2_API = "https://digitallifethu.com/api/v2/gotenzymes/enzymes"
-UA = {"User-Agent": "OpenFEC-Bench/0.5"}
+try:
+    _PKG_VERSION = importlib.metadata.version("openfec-bench")
+except importlib.metadata.PackageNotFoundError:
+    _PKG_VERSION = "0.1.0a0"
+USER_AGENT = f"OpenFEC-Bench/{_PKG_VERSION}"
+UA = {"User-Agent": USER_AGENT}
 
 
 def _get_json(url: str, timeout: int = 30, retries: int = 3) -> dict:
@@ -114,9 +121,12 @@ def fetch_gotenzymes2_org(org: str, page_size: int = 500) -> Path:
 
 
 def fetch_all_bigg_models() -> None:
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    from openfec.multispecies import BIGG_SPECIES_CATALOG, load_bigg_model
+    try:
+        from openfec.multispecies import BIGG_SPECIES_CATALOG, load_bigg_model
+    except ImportError:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from openfec.multispecies import BIGG_SPECIES_CATALOG, load_bigg_model
 
     for mid in BIGG_SPECIES_CATALOG:
         try:
@@ -126,13 +136,25 @@ def fetch_all_bigg_models() -> None:
             print(f"[MODEL WARN] {mid}: {e}", flush=True)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    global CACHE_DIR, GE2_DIR
+    parser = argparse.ArgumentParser(description="Fetch authoritative external benchmark datasets.")
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=CACHE_DIR,
+        help=f"Cache output directory (default: {CACHE_DIR}).",
+    )
+    args = parser.parse_args(argv)
+    CACHE_DIR = args.out_dir.resolve()
+    GE2_DIR = CACHE_DIR / "gotenzymes2"
+
     fetch_raw_files()
     unique_orgs = sorted(set(BIGG_TO_KEGG_ORG.values()))
     for org in unique_orgs:
         fetch_gotenzymes2_org(org)
     fetch_all_bigg_models()
-    print("[DONE] All external raw assets cached under data/cache/external/", flush=True)
+    print(f"[DONE] All external raw assets cached under {CACHE_DIR}", flush=True)
 
 
 if __name__ == "__main__":

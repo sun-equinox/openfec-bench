@@ -43,6 +43,13 @@ DEFAULT_TRACKED_REACTIONS = (
 
 
 def _set_safe_solver(model: Any) -> Any:
+    """Keep the model's existing solver if usable; otherwise fall back on the model only."""
+    try:
+        solver = getattr(model, "solver", None)
+        if solver is not None and getattr(solver, "interface", None) is not None:
+            return model
+    except Exception:
+        pass
     for sname in ("glpk", "scipy"):
         try:
             model.solver = sname
@@ -53,31 +60,81 @@ def _set_safe_solver(model: Any) -> Any:
 
 
 def load_cobra_model(model_or_path: Any) -> Any:
-    """Load a COBRApy model from an existing instance, built-in ID, JSON, or SBML path."""
+    """Load a COBRApy model from an existing instance, built-in ID, JSON, or SBML path.
+
+    Does not permanently mutate ``cobra.Configuration().solver``.
+    """
     import cobra
 
-    for sname in ("glpk", "scipy"):
+    def _load_once() -> Any:
+        if hasattr(model_or_path, "reactions") and hasattr(model_or_path, "metabolites"):
+            return _set_safe_solver(model_or_path.copy())
+
+        target = str(model_or_path)
+        if target in ("textbook", "e_coli_core"):
+            return _set_safe_solver(cobra.io.load_model("textbook"))
+
+        path = Path(target)
+        if path.suffix.lower() == ".json":
+            return _set_safe_solver(cobra.io.load_json_model(str(path)))
+        return _set_safe_solver(cobra.io.read_sbml_model(str(path)))
+
+    try:
+        return _load_once()
+    except Exception as first_err:
+        cfg = cobra.Configuration()
+        orig_solver = cfg.solver
         try:
-            cobra.Configuration().solver = sname
-            break
-        except Exception:
-            continue
-
-    if hasattr(model_or_path, "reactions") and hasattr(model_or_path, "metabolites"):
-        return _set_safe_solver(model_or_path.copy())
-
-    target = str(model_or_path)
-    if target in ("textbook", "e_coli_core"):
-        return _set_safe_solver(cobra.io.load_model("textbook"))
-
-    path = Path(target)
-    if path.suffix.lower() == ".json":
-        return _set_safe_solver(cobra.io.load_json_model(str(path)))
-    return _set_safe_solver(cobra.io.read_sbml_model(str(path)))
+            for sname in ("glpk", "scipy"):
+                try:
+                    cfg.solver = sname
+                    return _load_once()
+                except Exception:
+                    continue
+        finally:
+            try:
+                cfg.solver = orig_solver
+            except Exception:
+                pass
+        raise first_err
 
 
-def _is_exchange_reaction(rxn: Any) -> bool:
-    return bool(getattr(rxn, "boundary", False) or rxn.id.startswith("EX_"))
+def _get_boundary_ids(model: Any) -> set[str]:
+    """Return boundary/exchange reaction IDs from a COBRApy model."""
+    boundary_ids: set[str] = set()
+    for attr in ("boundary", "exchanges", "demands", "sinks"):
+        group = getattr(model, attr, None)
+        if group is not None:
+            try:
+                boundary_ids.update(r.id for r in group)
+            except Exception:
+                pass
+    return boundary_ids
+
+
+def _is_exchange_reaction(rxn: Any, boundary_ids: set[str] | None = None) -> bool:
+    if boundary_ids and rxn.id in boundary_ids:
+        return True
+    if hasattr(rxn, "boundary"):
+        return bool(rxn.boundary)
+    return rxn.id.startswith("EX_")
+
+
+def _infer_unconstrained_bound_threshold(model: Any) -> float:
+    """Infer sentinel magnitude used as 'unconstrained' in a COBRApy model."""
+    max_finite = 0.0
+    for r in model.reactions:
+        for b in (r.lower_bound, r.upper_bound):
+            if not np.isfinite(b):
+                return float("inf")
+            mag = abs(float(b))
+            if mag > max_finite:
+                max_finite = mag
+    return 0.99 * max_finite if max_finite >= 999.0 else float("inf")
+
+
+def _flux_cap_to_u_max(u0_val: float, v_cap: float, v_ref_j: float) -> float:
+    return max(u0_val * 1.005, u0_val * float(v_cap) / max(float(v_ref_j), 1e-12))
 
 
 def from_cobra(
@@ -102,8 +159,12 @@ def from_cobra(
     u_max_overrides: Mapping[str, float] | None = None,
     propagate_exchange_caps: bool = True,
     exchange_cap_headroom: float = 1.02,
+    unconstrained_bound_threshold: float | None = None,
+    controllable_reactions: Sequence[str] | None = None,
     x_min_default: float = 0.2,
     x_min_overrides: Mapping[str, float] | None = None,
+    x_max_default: float = np.inf,
+    x_max_overrides: Mapping[str, float] | None = None,
     xr_func: Callable[[float], np.ndarray] | None = None,
 ) -> FECSystem:
     """Convert a COBRApy model into an exact steady-state FECSystem centered at pFBA/reference."""
@@ -120,8 +181,9 @@ def from_cobra(
     else:
         v_map = {r.id: float(reference_fluxes.get(r.id, 0.0)) for r in m.reactions}
 
+    boundary_ids = _get_boundary_ids(m)
     active = [r for r in m.reactions if abs(v_map[r.id]) > flux_tol]
-    ex_rxns = [r for r in active if _is_exchange_reaction(r)]
+    ex_rxns = [r for r in active if _is_exchange_reaction(r, boundary_ids)]
     dist_set = set(disturbance_reactions)
     active_by_id = {r.id: r for r in active}
 
@@ -132,7 +194,7 @@ def from_cobra(
         dist_rxns.append(active_by_id[rid])
 
     int_rxns = sorted(
-        [r for r in active if not _is_exchange_reaction(r) and r.id not in dist_set],
+        [r for r in active if not _is_exchange_reaction(r, boundary_ids) and r.id not in dist_set],
         key=lambda r: r.id,
     )
 
@@ -211,45 +273,99 @@ def from_cobra(
                 Sw[met_idx[met.id], j] = sign * float(coeff)
 
     ss_res = float(np.linalg.norm(S @ v_ref + Sw @ w0))
-    if ss_res >= 1e-7:
-        raise RuntimeError(f"Steady-state balance failed for '{m.id}': ||S v + Sw w|| = {ss_res:.3e}")
+    v_scale = max(1.0, float(np.linalg.norm(np.concatenate([v_ref, w0]))))
+    ss_rel_tol = max(1e-7, 10.0 * float(flux_tol))
+    if ss_res / v_scale >= ss_rel_tol:
+        raise RuntimeError(
+            f"Steady-state balance failed for '{m.id}': "
+            f"||S v + Sw w|| = {ss_res:.3e} (relative {ss_res / v_scale:.3e} >= {ss_rel_tol:.1e})"
+        )
 
-    u_max = np.full(nv, float(u_max_default), dtype=float)
+    if controllable_reactions is None:
+        ctrl_rxn_ids = [r.id for r in int_rxns]
+    else:
+        ctrl_rxn_ids = list(controllable_reactions)
+        if not ctrl_rxn_ids:
+            raise ValueError("controllable_reactions must be non-empty when specified.")
+        if len(set(ctrl_rxn_ids)) != len(ctrl_rxn_ids):
+            raise ValueError("controllable_reactions contains duplicate reaction IDs.")
+        for rid in ctrl_rxn_ids:
+            if rid not in rxn_idx:
+                raise KeyError(f"Controllable reaction '{rid}' not found among active internal reactions.")
+
+    nu = len(ctrl_rxn_ids)
+    ctrl_idx = {rid: k for k, rid in enumerate(ctrl_rxn_ids)}
+    HB = np.zeros((nv, nu), dtype=float)
+    for k, rid in enumerate(ctrl_rxn_ids):
+        HB[rxn_idx[rid], k] = 1.0
+
+    u_max = np.full(nu, float(u_max_default), dtype=float)
     inferred_caps: dict[str, float] = {}
     if propagate_exchange_caps:
+        bound_thresh = (
+            _infer_unconstrained_bound_threshold(m)
+            if unconstrained_bound_threshold is None
+            else float(unconstrained_bound_threshold)
+        )
         for ex in ex_rxns:
             v_ex = v_map[ex.id]
             bound = ex.lower_bound if v_ex < 0.0 else ex.upper_bound
-            if not np.isfinite(bound) or abs(bound) >= 999.0 or len(ex.metabolites) != 1:
+            if not np.isfinite(bound) or abs(bound) >= bound_thresh or len(ex.metabolites) != 1:
                 continue
             met_e = next(iter(ex.metabolites))
             linked = [r for r in int_rxns if met_e in r.metabolites]
-            if len(linked) == 1:
-                j = rxn_idx[linked[0].id]
+            if len(linked) == 1 and linked[0].id in ctrl_idx:
+                rid = linked[0].id
+                j = rxn_idx[rid]
+                k = ctrl_idx[rid]
                 v_cap = exchange_cap_headroom * abs(float(bound))
-                cap_u = max(u0_val * 1.005, u0_val * v_cap / max(v_ref[j], 1e-12))
-                u_max[j] = min(u_max[j], cap_u)
-                inferred_caps[linked[0].id] = float(u_max[j])
+                cap_u = _flux_cap_to_u_max(u0_val, v_cap, v_ref[j])
+                u_max[k] = min(u_max[k], cap_u)
+                inferred_caps[rid] = float(u_max[k])
 
     if flux_caps:
         for rid, v_cap in flux_caps.items():
-            if rid in rxn_idx:
-                j = rxn_idx[rid]
-                u_max[j] = max(u0_val * 1.005, u0_val * float(v_cap) / max(v_ref[j], 1e-12))
+            if rid not in rxn_idx:
+                raise KeyError(f"flux_caps reaction '{rid}' not found among active internal reactions.")
+            if rid not in ctrl_idx:
+                raise ValueError(f"flux_caps reaction '{rid}' is not in controllable_reactions.")
+            if float(v_cap) <= 0.0:
+                raise ValueError(f"flux_caps['{rid}'] must be positive; got {v_cap}.")
+            j = rxn_idx[rid]
+            k = ctrl_idx[rid]
+            u_max[k] = _flux_cap_to_u_max(u0_val, float(v_cap), v_ref[j])
 
     if u_max_overrides:
         for rid, val in u_max_overrides.items():
-            if rid in rxn_idx:
-                u_max[rxn_idx[rid]] = float(val)
+            if rid not in rxn_idx:
+                raise KeyError(f"u_max_overrides reaction '{rid}' not found among active internal reactions.")
+            if rid not in ctrl_idx:
+                raise ValueError(f"u_max_overrides reaction '{rid}' is not in controllable_reactions.")
+            if float(val) <= 0.0:
+                raise ValueError(f"u_max_overrides['{rid}'] must be positive; got {val}.")
+            u_max[ctrl_idx[rid]] = float(val)
 
     x0 = np.ones(nx, dtype=float)
-    u0 = np.full(nv, float(u0_val), dtype=float)
-    v_std = v_ref / u0
+    u0 = np.full(nu, float(u0_val), dtype=float)
+    v_std = v_ref / np.exp(HA @ np.log(x0) + HB @ np.log(u0))
+
     x_min = np.full(nx, float(x_min_default), dtype=float)
     if x_min_overrides:
         for mid, val in x_min_overrides.items():
-            if mid in met_idx:
-                x_min[met_idx[mid]] = float(val)
+            if mid not in met_idx:
+                raise KeyError(f"x_min_overrides metabolite '{mid}' not found among dynamic metabolites.")
+            if float(val) <= 0.0:
+                raise ValueError(f"x_min_overrides['{mid}'] must be positive; got {val}.")
+            x_min[met_idx[mid]] = float(val)
+
+    x_max = np.full(nx, float(x_max_default), dtype=float)
+    if x_max_overrides:
+        for mid, val in x_max_overrides.items():
+            if mid not in met_idx:
+                raise KeyError(f"x_max_overrides metabolite '{mid}' not found among dynamic metabolites.")
+            if float(val) <= 0.0:
+                raise ValueError(f"x_max_overrides['{mid}'] must be positive; got {val}.")
+            x_max[met_idx[mid]] = float(val)
 
     w0_copy = w0.copy()
     eff_w_func = (
@@ -264,6 +380,8 @@ def from_cobra(
         "pfba_objective": pfba_obj,
         "state_index": met_idx,
         "flux_index": rxn_idx,
+        "control_index": ctrl_idx,
+        "controllable_reactions": ctrl_rxn_ids,
         "flipped_reactions": flipped_reactions,
         "disturbance_reactions": list(disturbance_reactions),
         "w0": w0.tolist(),
@@ -271,6 +389,7 @@ def from_cobra(
         "inferred_caps": inferred_caps,
         "buffered_metabolites": sorted(buffered_set),
         "steady_state_residual": ss_res,
+        "steady_state_rel_residual": ss_res / v_scale,
     }
 
     return FECSystem(
@@ -278,7 +397,7 @@ def from_cobra(
         S=S,
         Sw=Sw,
         HA=HA,
-        HB=np.eye(nv, dtype=float),
+        HB=HB,
         v_std=v_std,
         w_func=eff_w_func,
         state_names=[met.id for met in mets],
@@ -287,8 +406,8 @@ def from_cobra(
         u0=u0,
         xr_func=eff_xr_func,
         x_min=x_min,
-        x_max=np.full(nx, np.inf, dtype=float),
-        u_min=np.full(nv, float(u_min_val), dtype=float),
+        x_max=x_max,
+        u_min=np.full(nu, float(u_min_val), dtype=float),
         u_max=u_max,
         metadata=metadata,
     )
@@ -322,12 +441,15 @@ def build_ecoli_core_overflow(
     else:
         v_map = dict(reference_fluxes)
 
+    u0_val = 0.5
     u_max_overrides: dict[str, float] = {}
     if abs(v_map.get("EX_o2_e", 0.0)) >= 0.99 * abs(o2_uptake_cap):
         for rid in ("O2t", "CYTBD", "NADH16"):
-            u_max_overrides[rid] = 0.5 * float(respiratory_headroom)
+            if abs(v_map.get(rid, 0.0)) > 1e-6:
+                u_max_overrides[rid] = u0_val * float(respiratory_headroom)
     if abs(v_map.get("EX_glc__D_e", 0.0)) >= 0.99 * abs(glc_uptake_cap):
-        u_max_overrides["GLCpts"] = 0.5 * 1.02
+        if abs(v_map.get("GLCpts", 0.0)) > 1e-6:
+            u_max_overrides["GLCpts"] = u0_val * 1.02
 
     return from_cobra(
         m,

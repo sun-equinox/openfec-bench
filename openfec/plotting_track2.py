@@ -5,12 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from ._mpl_style import ensure_agg_backend, save_figure
 
 
 def plot_track2_threeway(
@@ -23,6 +21,7 @@ def plot_track2_threeway(
     is_synthetic: bool = False,
 ) -> None:
     """Render 3-panel Track 2 closed-loop comparison figure."""
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.9))
 
     # --- Panel A: Three-way Pareto ---
@@ -120,8 +119,7 @@ def plot_track2_threeway(
     tag = " [SYNTHETIC DRY-RUN]" if is_synthetic else ""
     fig.suptitle(f"Track 2 Closed-Loop Benchmark: Ideal vs Phase 2 MC vs CatPred AI Kinetics{tag}", fontsize=12.0)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out_path, dpi=160)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=160)
 
 
 def plot_track2_fiveway(
@@ -138,6 +136,7 @@ def plot_track2_fiveway(
     Compares Ideal (HA=1) vs Phase 2 MC band vs iCH360 Exp (ref/all) vs
     CatPred (mean +/- UQ) vs GotEnzymes2 on e_coli_core.
     """
+    ensure_agg_backend()
     fig, axes = plt.subplots(1, 3, figsize=(16.2, 5.2))
 
     # --- Panel A: Five-Way Pareto ---
@@ -253,5 +252,4 @@ def plot_track2_fiveway(
         fontsize=11.5,
     )
     fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(out_path, dpi=200)
-    plt.close(fig)
+    save_figure(fig, out_path, dpi=200)

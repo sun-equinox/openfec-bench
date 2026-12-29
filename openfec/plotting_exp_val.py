@@ -5,40 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.gridspec as gridspec
 import matplotlib.pyplot as plt
 import numpy as np
-
-
-def _apply_style() -> None:
-    plt.rcParams.update(
-        {
-            "font.family": "DejaVu Sans",
-            "font.size": 8.8,
-            "axes.titlesize": 10.2,
-            "axes.titleweight": "bold",
-            "axes.labelsize": 9.2,
-            "axes.edgecolor": "#334155",
-            "axes.linewidth": 0.9,
-            "xtick.color": "#1e293b",
-            "ytick.color": "#1e293b",
-            "legend.frameon": True,
-            "legend.facecolor": "white",
-            "legend.edgecolor": "#cbd5e1",
-            "legend.framealpha": 0.92,
-            "savefig.facecolor": "white",
-        }
-    )
-
-
-def _clean_spines(ax: plt.Axes, keep_right: bool = False) -> None:
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(keep_right)
-    ax.grid(color="#cbd5e1", linestyle=":", linewidth=0.65, alpha=0.75)
-    ax.set_axisbelow(True)
+from ._mpl_style import apply_publication_style, clean_spines, ensure_agg_backend, save_figure
 
 
 def _plot_panel_a_yao(ax: plt.Axes, yao: dict[str, Any], p2: dict[str, Any]) -> None:
@@ -108,7 +78,7 @@ def _plot_panel_a_yao(ax: plt.Axes, yao: dict[str, Any], p2: dict[str, Any]) -> 
     ax.set_xlim(0.15, 0.75)
     ax.set_ylim(-1.35, 11.4)
     ax.set_xticks(d_vals)
-    _clean_spines(ax, keep_right=True)
+    clean_spines(ax, keep_right=True)
 
     ax2 = ax.twinx()
     ax2.spines["top"].set_visible(False)
@@ -186,7 +156,7 @@ def _plot_panel_b_millard(
 
     ax_top.set_ylabel(r"$\Delta$Acetate (mM)")
     ax_top.set_ylim(-3.55, 3.85)
-    _clean_spines(ax_top)
+    clean_spines(ax_top)
     ax_top.tick_params(axis="x", labelbottom=False)
     ax_top.legend(loc="upper left", fontsize=7.0, ncol=1)
     ax_top.text(5.76, 2.35, "Secretion\n(overflow)", fontsize=6.7, color="#991b1b", ha="right", va="center")
@@ -212,7 +182,7 @@ def _plot_panel_b_millard(
     ax_bot.set_xlim(-0.15, 5.95)
     ax_bot.set_ylim(-0.6, 15.2)
     ax_x.set_ylim(0.0, 1.32)
-    _clean_spines(ax_bot, keep_right=True)
+    clean_spines(ax_bot, keep_right=True)
     ax_bot.legend(loc="lower left", fontsize=6.9)
     ax_bot.text(
         0.98,
@@ -293,7 +263,7 @@ def _plot_panel_c_ishii(ax: plt.Axes, ishii: dict[str, Any]) -> None:
     ax.set_ylim(lim_min, lim_max)
     ax.set_xlabel(r"Measured Flux, Ishii 2007 (% of $q_{\mathrm{Glc}}$)")
     ax.set_ylabel(r"pFBA Predicted Flux (% of $q_{\mathrm{Glc}}$)")
-    _clean_spines(ax)
+    clean_spines(ax)
     ax.legend(loc="upper left", fontsize=7.0)
     ax.text(
         0.98,
@@ -311,7 +281,8 @@ def _plot_panel_c_ishii(ax: plt.Axes, ishii: dict[str, Any]) -> None:
 
 def plot_exp_validation_anchoring(summary: dict[str, Any], out_path: str | Path) -> Path:
     """Render the 3-panel publication-grade experimental validation figure at 300 DPI."""
-    _apply_style()
+    ensure_agg_backend()
+    apply_publication_style()
     fig = plt.figure(figsize=(16.2, 5.5))
     gs = gridspec.GridSpec(1, 3, width_ratios=[1.05, 1.02, 1.02], wspace=0.33)
 
@@ -330,8 +301,4 @@ def plot_exp_validation_anchoring(summary: dict[str, Any], out_path: str | Path)
     )
     fig.subplots_adjust(left=0.052, right=0.985, top=0.865, bottom=0.125)
 
-    dest = Path(out_path)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(dest, dpi=300)
-    plt.close(fig)
-    return dest
+    return save_figure(fig, out_path, dpi=300)

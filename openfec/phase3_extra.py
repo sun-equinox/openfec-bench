@@ -94,6 +94,7 @@ def _get_iml_base_sys() -> tuple[Any, str]:
 def run_ecoli_4d_job(job: dict[str, Any]) -> dict[str, Any]:
     t0 = time.perf_counter()
     base_s = _get_ecoli_base_sys(job["o2_cap"])
+    v_ref = base_s.flux(base_s.x0, base_s.u0)
     w0 = np.asarray(base_s.metadata["w0"], dtype=float)
     step = float(job["shock_frac"])
     s = dataclasses.replace(
@@ -101,6 +102,7 @@ def run_ecoli_4d_job(job: dict[str, Any]) -> dict[str, Any]:
         HA=base_s.HA * float(job["sub_e"]),
         w_func=lambda t, wb=w0, st=step: wb * (1.0 + (st if t > 0.0 else 0.0)),
     )
+    s.recalibrate_v_std(v_ref)
     mi = s.metadata["state_index"]
     qd = np.full(s.nx, 0.05)
     qd[mi["atp_c"]] = 1.0
@@ -508,8 +510,9 @@ def run_catpred_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
         s, km = _get_iml_base_sys()
         ki = s.metadata["state_index"][km]
         dt, t1, th = 0.1, 0.8, 0.3
-    if sampled:
-        s = apply_kinetic_table(s, sampled)
+    applied_rows = filter_substrate_kinetic_rows(s, sampled) if sampled else []
+    if applied_rows:
+        s = apply_kinetic_table(s, applied_rows)
     qd = np.full(s.nx, 0.05)
     qd[ki] = 1.0
     res = simulate_fec(
@@ -521,7 +524,7 @@ def run_catpred_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
     m = res["metrics"]
     return {
         "model": model_name, "draw_id": int(job["draw_id"]), "R_scale": float(job["R_scale"]),
-        "nv": s.nv, "n_applied_km": len(sampled),
+        "nv": s.nv, "n_applied_km": int(len(applied_rows)),
         "converged": bool(m["converged"]),
         "atp_min": float(m["key_state_min_post"]),
         "atp_undershoot": float(1.0 - m["key_state_min_post"]),
