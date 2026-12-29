@@ -90,8 +90,10 @@ class FECSystem:
         if self.u_max is not None:
             self.u_max = self._as_bound(self.u_max, nu, "u_max")
         if self.len_mismatch(self.state_names, nx) or self.len_mismatch(self.flux_names, nv):
+            sn_len = len(self.state_names) if self.state_names is not None else None
+            fn_len = len(self.flux_names) if self.flux_names is not None else None
             raise ValueError(
-                f"state_names/flux_names lengths ({len(self.state_names)}, {len(self.flux_names)}) "
+                f"state_names/flux_names lengths ({sn_len}, {fn_len}) "
                 f"must match (nx, nv) = ({nx}, {nv})."
             )
 
@@ -112,9 +114,8 @@ class FECSystem:
         """Rescale ``v_std`` so that ``flux(x0, u0) == v_ref`` exactly (in place).
 
         Call after any edit of ``HA``/``HB`` so the steady state is preserved even when
-        ``x0 != 1``. ``v_ref`` defaults to ``metadata['v_ref']`` when present, otherwise
-        to the flux at (x0, u0) evaluated with the current ``v_std`` (i.e. call it with the
-        pre-edit flux to keep the reference point).
+        ``x0 != 1``. ``v_ref`` defaults to ``metadata['v_ref']`` when present; raises
+        ``ValueError`` if neither ``v_ref`` nor ``metadata['v_ref']`` is available.
         """
         if v_ref is None:
             v_ref = self.metadata.get("v_ref") if self.metadata else None

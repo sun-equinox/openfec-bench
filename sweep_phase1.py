@@ -66,7 +66,7 @@ def _classify_regime(
         return 3
     if atp_min < atp_floor or max_slack > 1e-3:
         return 2
-    if settling_time > 0.5 * post_duration:
+    if not np.isfinite(settling_time) or settling_time > 0.5 * post_duration:
         return 1
     return 0
 

@@ -3,7 +3,7 @@ message: "If you use OpenFEC-Bench in your research, please cite it using the me
 type: software
 title: "OpenFEC-Bench: Closed-Loop Flux Exponent Control Benchmark for Genome-Scale Metabolic Models"
 version: "0.1.0-alpha"
-date-released: "2026-04-01"
+date-released: "2026-12-29"
 authors:
   - family-names: "Sun"
     given-names: "Rui"

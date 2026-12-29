@@ -61,7 +61,7 @@ All numbers come from the archived `v0.1.0-alpha` snapshot (see Errata below). D
 | Scalability (`phase3_scalability`) | `iIT341`: 1,518 ms to 70.3 ms per step (21.6x), peak RAM 119.5 MB to 11.0 MB (10.9x). `iJN1463_rich` (`n_v` = 1,026): 116.3 ms/step, 38.2 MB. Fitted exponents 2.52 (Van Loan, 4 points) and 0.77 (implicit Euler, all rows) |
 | COBRA-k on `iCH360` (126 points) | Mean/max biomass: pFBA 0.5745/0.8380, LP 0.5725/0.8351, NLP 0.3378/0.6848 (-41.0% mean vs LP). 126/126 `optimal_kappa_gamma`. FEC-MPC converged on 92.86% |
 | COBRA-k on `e_coli_core` (486 points) | NLP status `failed` in 486/486 rows; results fall back to the native LP, so this is effectively a pFBA/LP vs FEC-MPC comparison (biomass 0.5657/0.8614, FEC converged 95.68%) |
-| Five-way kinetics, `e_coli_core` with `iCH360` K_m | Median control effort: `ich360_exp_ref` 0.3245, `catpred_mean` 0.3203, `gotenzymes2` 0.1481, `ideal_ha1` 0.1889. n = 25 per deterministic source, 1,050 for `catpred_uq`; descriptive medians only |
+| Five-way kinetics, `e_coli_core` with `iCH360` K_m | All-row median effort: `ich360_exp_ref` 0.3245, `catpred_mean` 0.3203 (-1.3%), `gotenzymes2` 0.1481 (-54.4%), `ideal_ha1` 0.1889 (converged-only: 0.2730, 0.2701 [-1.1%], 0.1481 [-45.8%], 0.1889). n = 25 per deterministic source, 1,050 for `catpred_uq`; descriptive medians only |
 | 14-species dual track (2,240 jobs) | 83.13% converged overall; per-model rates range from 0.006 to 1.000 |
 | *E. coli* anchoring | Ishii 2007 (n = 33 fluxes): `iCH360` r = 0.990, MAE 6.43%. Yao 2011 chemostat: pFBA growth vs D r = 0.999 |
 
@@ -73,7 +73,7 @@ Run counts: the archived tables contain 55,883 unique Phase 3 rows plus 350 Trac
 - Wet-lab anchoring (Ishii, Yao, Millard) covers *E. coli* only. No experimental validation exists for the other 13 species.
 - `e_coli_core` has no precomputed COBRA-k variability bounds or standard Gibbs energies here, so only the LP fallback is reported for it.
 - Five-way comparisons vary K_m elasticity with `u_max` fixed. Kinetic sources are compared by descriptive medians without confidence intervals or tests; the n = 25 groups are small.
-- Cross-species effort ratios (`topology / GotEnzymes2` median effort over converged runs) are 0.47 for `iMM904` and 0.68 for `iAB_RBC_283`, so GotEnzymes2 needs 2.11x and 1.47x more median effort in those two models. Median absolute effort across models spans roughly 0.002 to 12, and bacterial models such as `iIT341` (0.87) and `iAF692` (0.84) have ratios of similar size, so the data do not support a clean bacterial/eukaryotic split.
+- Cross-species effort ratios (`GotEnzymes2 / topology` median effort over converged runs) are 0.47 for `iMM904` (0.0047 vs 0.0100; topology is 2.11x higher) and 0.68 for `iAB_RBC_283` (1.784 vs 2.629; topology is 1.47x higher). Median absolute effort across models spans roughly 0.002 to 12, while bacterial models vary in both directions (e.g., `iIT341` 1.15, `iAF692` 1.20), so the data do not support a clean bacterial/eukaryotic split.
 - The implicit-Euler exponent is fitted on all rows of `phase3_scalability.csv`, including the non-converged `iSB619` and the rich models; the Van Loan exponent rests on 4 points (`n_v` 40 to 289). Treat both as rough.
 - This is not an enzyme-parameter leaderboard; CatPred, GotEnzymes2 and iCH360 are used as inputs only.
 
