@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openfec-bench"
-version = "0.1.0a0"
+version = "0.2.0"
 description = "Closed-loop Flux Exponent Control (FEC-MPC) benchmark for COBRApy / BiGG genome-scale metabolic models"
 readme = "README.md"
 requires-python = ">=3.10"

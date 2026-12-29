@@ -25,6 +25,17 @@ from .kinetics import (
     michaelis_menten_elasticity,
     sample_kinetic_draw,
 )
+from .stats import (
+    benjamini_hochberg,
+    bootstrap_ci,
+    bootstrap_ratio_ci,
+    cliffs_delta,
+    mann_whitney_u,
+    power_law_fit,
+    scaling_sensitivity_analysis,
+    wilcoxon_paired,
+    wilson_ci,
+)
 from .systems import (
     build_glycolysis_paper,
     build_microbial_crossfeeding,
@@ -52,4 +63,44 @@ __all__ = [
     "build_microbial_crossfeeding",
     "build_mito_energy_coupling",
     "verify_steady_state",
+    "wilson_ci",
+    "bootstrap_ci",
+    "bootstrap_ratio_ci",
+    "cliffs_delta",
+    "wilcoxon_paired",
+    "mann_whitney_u",
+    "benjamini_hochberg",
+    "power_law_fit",
+    "scaling_sensitivity_analysis",
+    "SmilesCheckResult",
+    "validate_smiles",
+    "validate_uniprot_accession",
+    "validate_ec_string",
+    "validate_protein_sequence",
+    "audit_smiles_table",
+    "detect_bare_id_collisions",
+    "audit_protein_table",
+    "audit_kinetics_table",
+    "audit_concentration_table",
 ]
+
+_BIOCHEM_QA_EXPORTS = frozenset({
+    "SmilesCheckResult",
+    "validate_smiles",
+    "validate_uniprot_accession",
+    "validate_ec_string",
+    "validate_protein_sequence",
+    "audit_smiles_table",
+    "detect_bare_id_collisions",
+    "audit_protein_table",
+    "audit_kinetics_table",
+    "audit_concentration_table",
+})
+
+
+def __getattr__(name: str):
+    if name in _BIOCHEM_QA_EXPORTS:
+        from . import biochem_qa
+
+        return getattr(biochem_qa, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

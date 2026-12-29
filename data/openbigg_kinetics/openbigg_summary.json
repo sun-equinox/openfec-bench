@@ -12,7 +12,7 @@
       "kcat_rows": 1753,
       "skipped_no_mapped_gene_or_seq_len": 5,
       "metabolite_smiles_misses": 127,
-      "elapsed_sec": 1.6
+      "elapsed_sec": 2.7
     },
     "yeast_Yeast9": {
       "source_file": "yeast-GEM.xml",
@@ -23,7 +23,7 @@
       "kcat_rows": 1066,
       "skipped_no_mapped_gene_or_seq_len": 34,
       "metabolite_smiles_misses": 41,
-      "elapsed_sec": 3.4
+      "elapsed_sec": 5.9
     },
     "human_RECON1_core": {
       "source_file": "RECON1.json",
@@ -34,7 +34,7 @@
       "kcat_rows": 724,
       "skipped_no_mapped_gene_or_seq_len": 16,
       "metabolite_smiles_misses": 2,
-      "elapsed_sec": 1.7
+      "elapsed_sec": 3.1
     }
   },
   "km_csv_mb": 4.1,

@@ -111,16 +111,16 @@ def resolve_metabolite_smiles(met: Any, session: requests.Session) -> tuple[str,
     ann = dict(met.annotation)
     prop = "IsomericSMILES,CanonicalSMILES"
 
-    # 1. PubChem name lookup (cleanest for stereospecific biochemicals)
-    name_clean = re.sub(r"\s*-\s*reduced$|\s*-\s*oxidized$", "", str(met.name)).strip()
-    for qname in (str(met.name).strip(), name_clean):
-        if qname:
-            enc = urllib.parse.quote(qname, safe="")
-            smi = _pubchem_smiles_from_url(
-                session, f"{PUBCHEM_BASE}/compound/name/{enc}/property/{prop}/JSON"
-            )
-            if smi:
-                return smi, "pubchem_name"
+    # 1. PubChem exact name lookup (never strip '- reduced'/'- oxidized', which
+    # would mis-resolve reduced cofactors such as NADH to oxidized NAD+!)
+    qname = str(met.name).strip()
+    if qname:
+        enc = urllib.parse.quote(qname, safe="")
+        smi = _pubchem_smiles_from_url(
+            session, f"{PUBCHEM_BASE}/compound/name/{enc}/property/{prop}/JSON"
+        )
+        if smi:
+            return smi, "pubchem_name"
 
     # 2. PubChem Substance ID -> CID -> SMILES
     for sid in _as_list(ann.get("pubchem.substance"))[:2]:

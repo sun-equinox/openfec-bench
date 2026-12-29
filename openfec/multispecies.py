@@ -193,15 +193,26 @@ def apply_gotenzymes2_to_species(
     model_id: str,
     *,
     default_x_mM: float | None = None,
+    max_kcat_s1: float | None = None,
 ) -> tuple[FECSystem, dict[str, Any]]:
     """Apply GotEnzymes2 median Km and Park/Bennett curated concentrations to a species FECSystem.
 
-    Only active substrate entries (where ``sys_obj.HA[j, i] > 0``) are updated via
-    Michaelis-Menten elasticity ``1 / (1 + x / Km)``, preserving the exact steady-state
-    residual and leaving all membrane/respiratory ``u_max`` caps untouched.
-    Uncovered metabolites default to the dynamic domain median from ``metabolite_conc_curated.csv``.
+    Note: Dual-track FEC-MPC uses ``km_mM`` only to compute decoupled Michaelis-Menten
+    substrate elasticities ``1 / (1 + x / Km)``; ``kcat_s1`` is not used in ``HA`` or
+    ``u_max``. Pass ``max_kcat_s1`` (opt-in, default ``None``) to exclude rows whose
+    predicted ``kcat_s1`` exceeds a physical ceiling (e.g. ``1e4`` s^-1 to guard against
+    GotEnzymes2 outliers such as ``STM_v1_0`` ``TKT2`` at ``104,000 s^-1``) before
+    aggregating median ``km_mM``.
+
+    Only active substrate entries (where ``sys_obj.HA[j, i] > 0``) are updated,
+    preserving the exact steady-state residual and leaving all membrane/respiratory
+    ``u_max`` caps untouched. Uncovered metabolites default to the dynamic domain median
+    from ``metabolite_conc_curated.csv``.
     """
     import pandas as pd
+
+    if max_kcat_s1 is not None and float(max_kcat_s1) <= 0.0:
+        raise ValueError(f"max_kcat_s1 must be positive when set; got {max_kcat_s1!r}")
 
     conc_org = SPECIES_CONC_ORGANISM.get(model_id, "ecoli")
     conc_map = load_curated_concentrations(conc_org, include_base_ids=True)
@@ -223,10 +234,16 @@ def apply_gotenzymes2_to_species(
     rows: list[dict[str, Any]] = []
     applied_eps: list[float] = []
     n_curated = 0
+    n_filtered_kcat_outliers = 0
 
     if not df_ge.empty and "km_mM" in df_ge.columns:
         valid = df_ge[pd.to_numeric(df_ge["km_mM"], errors="coerce") > 0.0].copy()
         valid["km_mM"] = valid["km_mM"].astype(float)
+        if max_kcat_s1 is not None and "kcat_s1" in valid.columns and not valid.empty:
+            kcat_vals = pd.to_numeric(valid["kcat_s1"], errors="coerce")
+            outlier_mask = kcat_vals.notna() & (kcat_vals > float(max_kcat_s1))
+            n_filtered_kcat_outliers = int(outlier_mask.sum())
+            valid = valid[~outlier_mask].copy()
         if not valid.empty:
             grouped = (
                 valid.groupby(["reaction_id", "substrate_id"], as_index=False)["km_mM"]
@@ -284,6 +301,8 @@ def apply_gotenzymes2_to_species(
         "conc_organism": conc_org,
         "fallback_x_mM": float(fallback_x),
         "frac_curated_conc": float(n_curated / n_applied) if n_applied > 0 else 0.0,
+        "n_filtered_kcat_outliers": n_filtered_kcat_outliers,
+        "max_kcat_s1": float(max_kcat_s1) if max_kcat_s1 is not None else None,
     }
     return new_sys, meta_stats
 

@@ -1,0 +1,949 @@
+{
+  "model_id": "e_coli_core",
+  "units": {
+    "dG0": "kJ/mol",
+    "R": "kJ/(mol*K)",
+    "T": "K",
+    "conc": "ln(M)",
+    "k_cat": "h^-1",
+    "k_ms": "M",
+    "mw": "kDa"
+  },
+  "R": 0.008314,
+  "T": 298.15,
+  "fwd_suffix": "_fw",
+  "rev_suffix": "_bw",
+  "kinetic_ignored_metabolites": [
+    "co2_c",
+    "co2_e",
+    "h2o_c",
+    "h2o_e",
+    "h_c",
+    "h_e",
+    "pi_c",
+    "pi_e"
+  ],
+  "conc_ranges": {
+    "13dpg_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "2pg_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "3pg_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "6pgc_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "6pgl_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "ac_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "ac_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "acald_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "acald_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "accoa_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "acon_C_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "actp_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "adp_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "akg_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "akg_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "amp_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "atp_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "cit_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "co2_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "co2_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "coa_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "dhap_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "e4p_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "etoh_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "etoh_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "f6p_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "fdp_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "for_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "for_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "fru_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "fum_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "fum_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "g3p_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "g6p_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "glc__D_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "gln__L_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "gln__L_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "glu__L_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "glu__L_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "glx_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "h2o_c": [
+      0.0,
+      0.0
+    ],
+    "h2o_e": [
+      0.0,
+      0.0
+    ],
+    "h_c": [
+      0.0,
+      0.0
+    ],
+    "h_e": [
+      0.0,
+      0.0
+    ],
+    "icit_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "lac__D_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "lac__D_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "mal__L_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "mal__L_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "nad_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "nadh_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "nadp_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "nadph_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "nh4_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "nh4_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "o2_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "o2_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "oaa_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "pep_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "pi_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "pi_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "pyr_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "pyr_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "q8_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "q8h2_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "r5p_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "ru5p__D_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "s7p_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "succ_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "succ_e": [
+      -13.815510557964274,
+      -1.6094379124341003
+    ],
+    "succoa_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ],
+    "xu5p__D_c": [
+      -13.815510557964274,
+      -2.3025850929940455
+    ]
+  },
+  "dG0_by_base_rxn": {
+    "ACALD": -24.122178662346517,
+    "ACALDt": 0.0,
+    "ACKr": 14.68958766896935,
+    "ACONTa": 9.240938485578525,
+    "ACONTb": -1.368810859491621,
+    "ACt2r": -5.279041529494435,
+    "ADK1": 0.6038461671316752,
+    "AKGDH": -28.90329547062029,
+    "AKGt2r": 2.9186076582930696,
+    "ALCD2x": 15.167578272342714,
+    "ATPM": -32.295134076671495,
+    "ATPS4r": -21.63803342067684,
+    "CS": -41.7647413632181,
+    "CYTBD": -66.56985166500667,
+    "D_LACt2": -5.282731506024106,
+    "ENO": -3.894828445649712,
+    "FBA": 24.84829985008117,
+    "FBP": -10.583442091823828,
+    "FORt2": -5.280206368901467,
+    "FORti": -8.203085505435638,
+    "FRD7": 73.62717904243297,
+    "FRUpts2": -43.165646275552454,
+    "FUM": -3.4245366324884285,
+    "FUMt2_2": -10.563500045881625,
+    "G6PDH2r": -9.36177264446465,
+    "GAPD": -1.829351202818628,
+    "GLCpts": -45.699799319943274,
+    "GLNS": -17.847014319726842,
+    "GLNabc": -32.453816793604915,
+    "GLUDy": 31.304298045192333,
+    "GLUN": -14.448119756944685,
+    "GLUSy": -45.75241780213696,
+    "GLUt2r": -5.534822346846056,
+    "GND": 10.396170201388934,
+    "ICDHyr": 5.370438197275044,
+    "ICL": 8.908189443721632,
+    "LDH_D": 17.681782395873828,
+    "MALS": -40.97608976438673,
+    "MALt2_2": -10.556691653860014,
+    "MDH": 23.56590302868445,
+    "ME1": 12.02202495252146,
+    "ME2": 12.335045888567802,
+    "NADH16": -88.44112010291883,
+    "NADTRHD": -0.313020936045943,
+    "NH4t": 0.0,
+    "PDH": -34.4252813097164,
+    "PFK": -21.71169198484767,
+    "PFL": -20.304440003005613,
+    "PGI": 2.416048750882083,
+    "PGK": 19.543984097843225,
+    "PGL": -28.02815007573089,
+    "PGM": -4.268543481886387,
+    "PIt2r": 3.2519063843756015,
+    "PPC": -43.54025268089428,
+    "PPCK": 11.245118604222824,
+    "PPS": -10.10998356341738,
+    "PTAr": 9.387962140781385,
+    "PYK": -22.78899668038585,
+    "PYRt2": -5.282781047833595,
+    "RPE": -3.390614099653265,
+    "RPI": 4.488156758194553,
+    "SUCCt2_2": -10.53624563349993,
+    "SUCDi": -73.62717904243297,
+    "SUCOAS": -1.6698556082025076,
+    "TALA": -1.22089935842082,
+    "TKT1": -1.4790398321905602,
+    "TKT2": -10.590295310922627,
+    "TPI": 5.663862916888344
+  },
+  "dG0_by_split_rxn": {
+    "ACALD_bw": 24.122178662346517,
+    "ACALD_fw": -24.122178662346517,
+    "ACALDt_bw": -0.0,
+    "ACALDt_fw": 0.0,
+    "ACKr_bw": -14.68958766896935,
+    "ACKr_fw": 14.68958766896935,
+    "ACONTa_bw": -9.240938485578525,
+    "ACONTa_fw": 9.240938485578525,
+    "ACONTb_bw": 1.368810859491621,
+    "ACONTb_fw": -1.368810859491621,
+    "ACt2r_bw": 5.279041529494435,
+    "ACt2r_fw": -5.279041529494435,
+    "ADK1_bw": -0.6038461671316752,
+    "ADK1_fw": 0.6038461671316752,
+    "AKGDH_fw": -28.90329547062029,
+    "AKGt2r_bw": -2.9186076582930696,
+    "AKGt2r_fw": 2.9186076582930696,
+    "ALCD2x_bw": -15.167578272342714,
+    "ALCD2x_fw": 15.167578272342714,
+    "ATPM_fw": -32.295134076671495,
+    "ATPS4r_bw": 21.63803342067684,
+    "ATPS4r_fw": -21.63803342067684,
+    "CS_fw": -41.7647413632181,
+    "CYTBD_fw": -66.56985166500667,
+    "D_LACt2_bw": 5.282731506024106,
+    "D_LACt2_fw": -5.282731506024106,
+    "ENO_bw": 3.894828445649712,
+    "ENO_fw": -3.894828445649712,
+    "FBA_bw": -24.84829985008117,
+    "FBA_fw": 24.84829985008117,
+    "FBP_fw": -10.583442091823828,
+    "FORt2_fw": -5.280206368901467,
+    "FORti_fw": -8.203085505435638,
+    "FRD7_fw": 73.62717904243297,
+    "FRUpts2_fw": -43.165646275552454,
+    "FUM_bw": 3.4245366324884285,
+    "FUM_fw": -3.4245366324884285,
+    "FUMt2_2_fw": -10.563500045881625,
+    "G6PDH2r_bw": 9.36177264446465,
+    "G6PDH2r_fw": -9.36177264446465,
+    "GAPD_bw": 1.829351202818628,
+    "GAPD_fw": -1.829351202818628,
+    "GLCpts_fw": -45.699799319943274,
+    "GLNS_fw": -17.847014319726842,
+    "GLNabc_fw": -32.453816793604915,
+    "GLUDy_bw": -31.304298045192333,
+    "GLUDy_fw": 31.304298045192333,
+    "GLUN_fw": -14.448119756944685,
+    "GLUSy_fw": -45.75241780213696,
+    "GLUt2r_bw": 5.534822346846056,
+    "GLUt2r_fw": -5.534822346846056,
+    "GND_fw": 10.396170201388934,
+    "ICDHyr_bw": -5.370438197275044,
+    "ICDHyr_fw": 5.370438197275044,
+    "ICL_fw": 8.908189443721632,
+    "LDH_D_bw": -17.681782395873828,
+    "LDH_D_fw": 17.681782395873828,
+    "MALS_fw": -40.97608976438673,
+    "MALt2_2_fw": -10.556691653860014,
+    "MDH_bw": -23.56590302868445,
+    "MDH_fw": 23.56590302868445,
+    "ME1_fw": 12.02202495252146,
+    "ME2_fw": 12.335045888567802,
+    "NADH16_fw": -88.44112010291883,
+    "NADTRHD_fw": -0.313020936045943,
+    "NH4t_bw": -0.0,
+    "NH4t_fw": 0.0,
+    "PDH_fw": -34.4252813097164,
+    "PFK_fw": -21.71169198484767,
+    "PFL_fw": -20.304440003005613,
+    "PGI_bw": -2.416048750882083,
+    "PGI_fw": 2.416048750882083,
+    "PGK_bw": -19.543984097843225,
+    "PGK_fw": 19.543984097843225,
+    "PGL_fw": -28.02815007573089,
+    "PGM_bw": 4.268543481886387,
+    "PGM_fw": -4.268543481886387,
+    "PIt2r_bw": -3.2519063843756015,
+    "PIt2r_fw": 3.2519063843756015,
+    "PPCK_fw": 11.245118604222824,
+    "PPC_fw": -43.54025268089428,
+    "PPS_fw": -10.10998356341738,
+    "PTAr_bw": -9.387962140781385,
+    "PTAr_fw": 9.387962140781385,
+    "PYK_fw": -22.78899668038585,
+    "PYRt2_bw": 5.282781047833595,
+    "PYRt2_fw": -5.282781047833595,
+    "RPE_bw": 3.390614099653265,
+    "RPE_fw": -3.390614099653265,
+    "RPI_bw": -4.488156758194553,
+    "RPI_fw": 4.488156758194553,
+    "SUCCt2_2_fw": -10.53624563349993,
+    "SUCDi_fw": -73.62717904243297,
+    "SUCOAS_bw": 1.6698556082025076,
+    "SUCOAS_fw": -1.6698556082025076,
+    "TALA_bw": 1.22089935842082,
+    "TALA_fw": -1.22089935842082,
+    "TKT1_bw": 1.4790398321905602,
+    "TKT1_fw": -1.4790398321905602,
+    "TKT2_bw": 10.590295310922627,
+    "TKT2_fw": -10.590295310922627,
+    "TPI_bw": -5.663862916888344,
+    "TPI_fw": 5.663862916888344
+  },
+  "dG0_uncertainty_by_split_rxn": {
+    "ACALD_bw": null,
+    "ACALD_fw": null,
+    "ACALDt_bw": null,
+    "ACALDt_fw": null,
+    "ACKr_bw": null,
+    "ACKr_fw": null,
+    "ACONTa_bw": null,
+    "ACONTa_fw": null,
+    "ACONTb_bw": null,
+    "ACONTb_fw": null,
+    "ACt2r_bw": null,
+    "ACt2r_fw": null,
+    "ADK1_bw": null,
+    "ADK1_fw": null,
+    "AKGDH_fw": null,
+    "AKGt2r_bw": null,
+    "AKGt2r_fw": null,
+    "ALCD2x_bw": null,
+    "ALCD2x_fw": null,
+    "ATPM_fw": null,
+    "ATPS4r_bw": null,
+    "ATPS4r_fw": null,
+    "CS_fw": null,
+    "CYTBD_fw": null,
+    "D_LACt2_bw": null,
+    "D_LACt2_fw": null,
+    "ENO_bw": null,
+    "ENO_fw": null,
+    "FBA_bw": null,
+    "FBA_fw": null,
+    "FBP_fw": null,
+    "FORt2_fw": null,
+    "FORti_fw": null,
+    "FRD7_fw": null,
+    "FRUpts2_fw": null,
+    "FUM_bw": null,
+    "FUM_fw": null,
+    "FUMt2_2_fw": null,
+    "G6PDH2r_bw": null,
+    "G6PDH2r_fw": null,
+    "GAPD_bw": null,
+    "GAPD_fw": null,
+    "GLCpts_fw": null,
+    "GLNS_fw": null,
+    "GLNabc_fw": null,
+    "GLUDy_bw": null,
+    "GLUDy_fw": null,
+    "GLUN_fw": null,
+    "GLUSy_fw": null,
+    "GLUt2r_bw": null,
+    "GLUt2r_fw": null,
+    "GND_fw": null,
+    "ICDHyr_bw": null,
+    "ICDHyr_fw": null,
+    "ICL_fw": null,
+    "LDH_D_bw": null,
+    "LDH_D_fw": null,
+    "MALS_fw": null,
+    "MALt2_2_fw": null,
+    "MDH_bw": null,
+    "MDH_fw": null,
+    "ME1_fw": null,
+    "ME2_fw": null,
+    "NADH16_fw": null,
+    "NADTRHD_fw": null,
+    "NH4t_bw": null,
+    "NH4t_fw": null,
+    "PDH_fw": null,
+    "PFK_fw": null,
+    "PFL_fw": null,
+    "PGI_bw": null,
+    "PGI_fw": null,
+    "PGK_bw": null,
+    "PGK_fw": null,
+    "PGL_fw": null,
+    "PGM_bw": null,
+    "PGM_fw": null,
+    "PIt2r_bw": null,
+    "PIt2r_fw": null,
+    "PPCK_fw": null,
+    "PPC_fw": null,
+    "PPS_fw": null,
+    "PTAr_bw": null,
+    "PTAr_fw": null,
+    "PYK_fw": null,
+    "PYRt2_bw": null,
+    "PYRt2_fw": null,
+    "RPE_bw": null,
+    "RPE_fw": null,
+    "RPI_bw": null,
+    "RPI_fw": null,
+    "SUCCt2_2_fw": null,
+    "SUCDi_fw": null,
+    "SUCOAS_bw": null,
+    "SUCOAS_fw": null,
+    "TALA_bw": null,
+    "TALA_fw": null,
+    "TKT1_bw": null,
+    "TKT1_fw": null,
+    "TKT2_bw": null,
+    "TKT2_fw": null,
+    "TPI_bw": null,
+    "TPI_fw": null
+  },
+  "provenance": {
+    "ACALD": {
+      "source": "exact_bigg_id",
+      "matched_id": "ACALD",
+      "scale": 1.0
+    },
+    "ACALDt": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "ACALDtpp",
+      "scale": 1.0
+    },
+    "ACKr": {
+      "source": "exact_bigg_id",
+      "matched_id": "ACKr",
+      "scale": 1.0
+    },
+    "ACONTa": {
+      "source": "exact_bigg_id",
+      "matched_id": "ACONTa",
+      "scale": 1.0
+    },
+    "ACONTb": {
+      "source": "exact_bigg_id",
+      "matched_id": "ACONTb",
+      "scale": 1.0
+    },
+    "ACt2r": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "ACt2rpp",
+      "scale": 1.0
+    },
+    "ADK1": {
+      "source": "exact_bigg_id",
+      "matched_id": "ADK1",
+      "scale": 1.0
+    },
+    "AKGDH": {
+      "source": "exact_bigg_id",
+      "matched_id": "AKGDH",
+      "scale": 1.0
+    },
+    "AKGt2r": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "AKGt2rpp",
+      "scale": 1.0
+    },
+    "ALCD2x": {
+      "source": "exact_bigg_id",
+      "matched_id": "ALCD2x",
+      "scale": 1.0
+    },
+    "ATPM": {
+      "source": "exact_bigg_id",
+      "matched_id": "ATPM",
+      "scale": 1.0
+    },
+    "ATPS4r": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "ATPS4rpp",
+      "scale": 1.0
+    },
+    "CS": {
+      "source": "exact_bigg_id",
+      "matched_id": "CS",
+      "scale": 1.0
+    },
+    "CYTBD": {
+      "source": "exact_scalar_multiple",
+      "matched_id": "CYTBDpp",
+      "scale": 0.5
+    },
+    "D_LACt2": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "D_LACt2pp",
+      "scale": 1.0
+    },
+    "ENO": {
+      "source": "exact_bigg_id",
+      "matched_id": "ENO",
+      "scale": 1.0
+    },
+    "FBA": {
+      "source": "exact_bigg_id",
+      "matched_id": "FBA",
+      "scale": 1.0
+    },
+    "FBP": {
+      "source": "exact_bigg_id",
+      "matched_id": "FBP",
+      "scale": 1.0
+    },
+    "FORt2": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "FORt2pp",
+      "scale": 1.0
+    },
+    "FORti": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "FORtppi",
+      "scale": 1.0
+    },
+    "FRD7": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "SUCDi",
+      "scale": -1.0
+    },
+    "FRUpts2": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "FRUpts2pp",
+      "scale": 1.0
+    },
+    "FUM": {
+      "source": "exact_bigg_id",
+      "matched_id": "FUM",
+      "scale": 1.0
+    },
+    "FUMt2_2": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "FUMt2_2pp",
+      "scale": 1.0
+    },
+    "G6PDH2r": {
+      "source": "exact_bigg_id",
+      "matched_id": "G6PDH2r",
+      "scale": 1.0
+    },
+    "GAPD": {
+      "source": "exact_bigg_id",
+      "matched_id": "GAPD",
+      "scale": 1.0
+    },
+    "GLCpts": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "GLCptspp",
+      "scale": 1.0
+    },
+    "GLNS": {
+      "source": "exact_bigg_id",
+      "matched_id": "GLNS",
+      "scale": 1.0
+    },
+    "GLNabc": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "GLNabcpp",
+      "scale": 1.0
+    },
+    "GLUDy": {
+      "source": "exact_bigg_id",
+      "matched_id": "GLUDy",
+      "scale": 1.0
+    },
+    "GLUN": {
+      "source": "exact_bigg_id",
+      "matched_id": "GLUN",
+      "scale": 1.0
+    },
+    "GLUSy": {
+      "source": "exact_bigg_id",
+      "matched_id": "GLUSy",
+      "scale": 1.0
+    },
+    "GLUt2r": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "GLUt2rpp",
+      "scale": 1.0
+    },
+    "GND": {
+      "source": "exact_bigg_id",
+      "matched_id": "GND",
+      "scale": 1.0
+    },
+    "ICDHyr": {
+      "source": "exact_bigg_id",
+      "matched_id": "ICDHyr",
+      "scale": 1.0
+    },
+    "ICL": {
+      "source": "exact_bigg_id",
+      "matched_id": "ICL",
+      "scale": 1.0
+    },
+    "LDH_D": {
+      "source": "exact_bigg_id",
+      "matched_id": "LDH_D",
+      "scale": 1.0
+    },
+    "MALS": {
+      "source": "exact_bigg_id",
+      "matched_id": "MALS",
+      "scale": 1.0
+    },
+    "MALt2_2": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "MALt2_2pp",
+      "scale": 1.0
+    },
+    "MDH": {
+      "source": "exact_bigg_id",
+      "matched_id": "MDH",
+      "scale": 1.0
+    },
+    "ME1": {
+      "source": "exact_bigg_id",
+      "matched_id": "ME1",
+      "scale": 1.0
+    },
+    "ME2": {
+      "source": "exact_bigg_id",
+      "matched_id": "ME2",
+      "scale": 1.0
+    },
+    "NADH16": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "NADH16pp",
+      "scale": 1.0
+    },
+    "NADTRHD": {
+      "source": "exact_bigg_id",
+      "matched_id": "NADTRHD",
+      "scale": 1.0
+    },
+    "NH4t": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "NH4tpp",
+      "scale": 1.0
+    },
+    "PDH": {
+      "source": "exact_bigg_id",
+      "matched_id": "PDH",
+      "scale": 1.0
+    },
+    "PFK": {
+      "source": "exact_bigg_id",
+      "matched_id": "PFK",
+      "scale": 1.0
+    },
+    "PFL": {
+      "source": "exact_bigg_id",
+      "matched_id": "PFL",
+      "scale": 1.0
+    },
+    "PGI": {
+      "source": "exact_bigg_id",
+      "matched_id": "PGI",
+      "scale": 1.0
+    },
+    "PGK": {
+      "source": "exact_bigg_id",
+      "matched_id": "PGK",
+      "scale": 1.0
+    },
+    "PGL": {
+      "source": "exact_bigg_id",
+      "matched_id": "PGL",
+      "scale": 1.0
+    },
+    "PGM": {
+      "source": "exact_bigg_id",
+      "matched_id": "PGM",
+      "scale": 1.0
+    },
+    "PIt2r": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "PIt2rpp",
+      "scale": 1.0
+    },
+    "PPC": {
+      "source": "exact_bigg_id",
+      "matched_id": "PPC",
+      "scale": 1.0
+    },
+    "PPCK": {
+      "source": "exact_bigg_id",
+      "matched_id": "PPCK",
+      "scale": 1.0
+    },
+    "PPS": {
+      "source": "exact_bigg_id",
+      "matched_id": "PPS",
+      "scale": 1.0
+    },
+    "PTAr": {
+      "source": "exact_bigg_id",
+      "matched_id": "PTAr",
+      "scale": 1.0
+    },
+    "PYK": {
+      "source": "exact_bigg_id",
+      "matched_id": "PYK",
+      "scale": 1.0
+    },
+    "PYRt2": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "PYRt2rpp",
+      "scale": 1.0
+    },
+    "RPE": {
+      "source": "exact_bigg_id",
+      "matched_id": "RPE",
+      "scale": 1.0
+    },
+    "RPI": {
+      "source": "exact_bigg_id",
+      "matched_id": "RPI",
+      "scale": 1.0
+    },
+    "SUCCt2_2": {
+      "source": "exact_stoich_p_to_e",
+      "matched_id": "SUCCt2_2pp",
+      "scale": 1.0
+    },
+    "SUCDi": {
+      "source": "exact_bigg_id",
+      "matched_id": "SUCDi",
+      "scale": 1.0
+    },
+    "SUCOAS": {
+      "source": "exact_bigg_id",
+      "matched_id": "SUCOAS",
+      "scale": 1.0
+    },
+    "TALA": {
+      "source": "exact_bigg_id",
+      "matched_id": "TALA",
+      "scale": 1.0
+    },
+    "TKT1": {
+      "source": "exact_bigg_id",
+      "matched_id": "TKT1",
+      "scale": 1.0
+    },
+    "TKT2": {
+      "source": "exact_bigg_id",
+      "matched_id": "TKT2",
+      "scale": 1.0
+    },
+    "TPI": {
+      "source": "exact_bigg_id",
+      "matched_id": "TPI",
+      "scale": 1.0
+    }
+  },
+  "coverage": {
+    "total_reactions": 95,
+    "non_exchange_non_biomass": 74,
+    "mapped_base_reactions": 68,
+    "mapped_split_reactions": 103,
+    "exact_bigg_id": 48,
+    "exact_stoich_p_to_e": 19,
+    "exact_scalar_multiple": 1,
+    "coverage_frac_total": 0.7158,
+    "coverage_frac_metabolic": 0.9189
+  }
+}

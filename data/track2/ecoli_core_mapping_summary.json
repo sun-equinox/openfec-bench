@@ -7,7 +7,8 @@
   "n_kcat_rows": 63,
   "missing_genes": [],
   "smiles_sources": {
-    "pubchem_name": 45
+    "pubchem_name": 44,
+    "pubchem_sid:3306": 1
   },
   "metabolite_smiles_map": {
     "13dpg_c": {
@@ -123,8 +124,8 @@
       "source": "pubchem_name"
     },
     "nadh_c": {
-      "smiles": "C1=CC(=C[N+](=C1)[C@H]2[C@@H]([C@@H]([C@H](O2)COP(=O)([O-])OP(=O)(O)OC[C@@H]3[C@H]([C@H]([C@@H](O3)N4C=NC5=C(N=CN=C54)N)O)O)O)O)C(=O)N",
-      "source": "pubchem_name"
+      "smiles": "C1C=CN(C=C1C(=O)N)[C@H]2[C@@H]([C@@H]([C@H](O2)COP(=O)(O)OP(=O)(O)OC[C@@H]3[C@H]([C@H]([C@@H](O3)N4C=NC5=C(N=CN=C54)N)O)O)O)O",
+      "source": "pubchem_sid:3306"
     },
     "nadp_c": {
       "smiles": "C1=CC(=C[N+](=C1)[C@H]2[C@@H]([C@@H]([C@H](O2)COP(=O)([O-])OP(=O)([O-])OC[C@@H]3[C@H]([C@H]([C@@H](O3)N4C=NC5=C(N=CN=C54)N)OP(=O)([O-])[O-])O)O)O)C(=O)N",

@@ -154,6 +154,34 @@ class FECSystem:
         w = self.eval_w(t)
         return self.S @ v + self.Sw @ w
 
+    def log_rhs(self, t: float, z: np.ndarray, u: np.ndarray) -> np.ndarray:
+        """Log-space dynamics dz/dt = exp(-z) * (S @ v(exp(z), u) + Sw @ w(t))."""
+        z_arr = np.asarray(z, dtype=float)
+        log_u = np.log(np.maximum(np.asarray(u, dtype=float), 1e-12))
+        v = self.v_std * np.exp(self.HA @ z_arr + self.HB @ log_u)
+        w = self.eval_w(t)
+        return np.exp(-z_arr) * (self.S @ v + self.Sw @ w)
+
+    def log_jacobian(
+        self,
+        t: float,
+        z: np.ndarray,
+        u: np.ndarray,
+        *,
+        S_sp: sp.csc_matrix | None = None,
+        HA_sp: sp.csc_matrix | None = None,
+    ) -> sp.csc_matrix:
+        """Exact analytical Jacobian d(dz/dt)/dz = diag(e^-z) S diag(v) HA - diag(dz/dt)."""
+        z_arr = np.asarray(z, dtype=float)
+        log_u = np.log(np.maximum(np.asarray(u, dtype=float), 1e-12))
+        inv_x = np.exp(-z_arr)
+        v = self.v_std * np.exp(self.HA @ z_arr + self.HB @ log_u)
+        f = self.S @ v + self.Sw @ self.eval_w(t)
+        bc = inv_x * f
+        S_mat = sp.csc_matrix(self.S) if S_sp is None else S_sp
+        HA_mat = sp.csc_matrix(self.HA) if HA_sp is None else HA_sp
+        return (sp.diags(inv_x, format="csc") @ S_mat) @ (sp.diags(v, format="csc") @ HA_mat) - sp.diags(bc, format="csc")
+
     def linearize_continuous(
         self, x: np.ndarray, u: np.ndarray, w: np.ndarray
     ) -> tuple[sp.csc_matrix, sp.csc_matrix, np.ndarray]:
@@ -408,6 +436,123 @@ def _rk4_step(system: FECSystem, t: float, x: np.ndarray, u: np.ndarray, dt: flo
     return cur
 
 
+_LOG_Z_MIN = -30.0
+_LOG_Z_MAX = 14.0
+_LOG_EXP_MAX = 50.0
+
+
+def _log_rk4_step(
+    system: FECSystem,
+    t: float,
+    z: np.ndarray,
+    hb_lu: np.ndarray,
+    dt: float,
+) -> np.ndarray | None:
+    """Two-substep RK4 in log-concentration coordinates z = log(x)."""
+    h = 0.5 * dt
+    cur = z
+    tau = t
+
+    def _f(tt: float, zz: np.ndarray) -> np.ndarray | None:
+        if np.any(~np.isfinite(zz)) or np.any(zz < _LOG_Z_MIN) or np.any(zz > _LOG_Z_MAX):
+            return None
+        expo = system.HA @ zz + hb_lu
+        if np.any(~np.isfinite(expo)) or np.any(expo > _LOG_EXP_MAX):
+            return None
+        v = system.v_std * np.exp(expo)
+        return np.exp(-zz) * (system.S @ v + system.Sw @ system.eval_w(tt))
+
+    for _ in range(2):
+        k1 = _f(tau, cur)
+        if k1 is None:
+            return None
+        k2 = _f(tau + 0.5 * h, cur + 0.5 * h * k1)
+        if k2 is None:
+            return None
+        k3 = _f(tau + 0.5 * h, cur + 0.5 * h * k2)
+        if k3 is None:
+            return None
+        k4 = _f(tau + h, cur + h * k3)
+        if k4 is None:
+            return None
+        cur = cur + (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        tau += h
+    return cur
+
+
+def _integrate_step_log(
+    system: FECSystem,
+    t: float,
+    t_next: float,
+    x_now: np.ndarray,
+    u_now: np.ndarray,
+    S_sp: sp.csc_matrix,
+    HA_sp: sp.csc_matrix,
+) -> np.ndarray | None:
+    """Integrate [t, t_next] in log-space (RK4 fast path + exact sparse-Jacobian Radau fallback)."""
+    z0 = np.log(np.maximum(x_now, 1e-12))
+    hb_lu = system.HB @ np.log(np.maximum(u_now, 1e-12))
+    z_cand = _log_rk4_step(system, t, z0, hb_lu, t_next - t)
+    if (
+        z_cand is not None
+        and np.all(np.isfinite(z_cand))
+        and np.all((z_cand >= _LOG_Z_MIN) & (z_cand <= _LOG_Z_MAX))
+        and float(np.max(np.abs(z_cand - z0))) <= 1.5
+    ):
+        return np.exp(z_cand)
+
+    n_evals = 0
+    max_evals = max(4000, 20 * system.nx)
+
+    def _guarded_log_rhs(tau: float, z: np.ndarray) -> np.ndarray:
+        nonlocal n_evals
+        n_evals += 1
+        if (
+            n_evals > max_evals
+            or np.any(~np.isfinite(z))
+            or np.any(z < _LOG_Z_MIN)
+            or np.any(z > _LOG_Z_MAX)
+        ):
+            raise _IntegrationAbort()
+        expo = system.HA @ z + hb_lu
+        if np.any(~np.isfinite(expo)) or np.any(expo > _LOG_EXP_MAX):
+            raise _IntegrationAbort()
+        v = system.v_std * np.exp(expo)
+        return np.exp(-z) * (system.S @ v + system.Sw @ system.eval_w(tau))
+
+    def _guarded_log_jac(tau: float, z: np.ndarray) -> sp.csc_matrix:
+        if np.any(~np.isfinite(z)) or np.any(z < _LOG_Z_MIN) or np.any(z > _LOG_Z_MAX):
+            raise _IntegrationAbort()
+        expo = system.HA @ z + hb_lu
+        if np.any(~np.isfinite(expo)) or np.any(expo > _LOG_EXP_MAX):
+            raise _IntegrationAbort()
+        inv_x = np.exp(-z)
+        v = system.v_std * np.exp(expo)
+        bc = inv_x * (system.S @ v + system.Sw @ system.eval_w(tau))
+        return (sp.diags(inv_x, format="csc") @ S_sp) @ (sp.diags(v, format="csc") @ HA_sp) - sp.diags(bc, format="csc")
+
+    try:
+        sol = solve_ivp(
+            _guarded_log_rhs,
+            (t, t_next),
+            z0,
+            method="Radau",
+            jac=_guarded_log_jac,
+            rtol=1e-6,
+            atol=1e-8,
+        )
+    except _IntegrationAbort:
+        return None
+    if (
+        not sol.success
+        or np.any(~np.isfinite(sol.y[:, -1]))
+        or np.any(sol.y[:, -1] < _LOG_Z_MIN)
+        or np.any(sol.y[:, -1] > _LOG_Z_MAX)
+    ):
+        return None
+    return np.exp(sol.y[:, -1])
+
+
 def simulate_fec(
     system: FECSystem,
     Q: np.ndarray,
@@ -422,8 +567,20 @@ def simulate_fec(
     dt_pred: float | None = None,
     discretization: str = "van_loan",
     osqp_settings: Mapping[str, Any] | None = None,
+    ode_space: str = "linear",
 ) -> dict[str, Any]:
-    """Run closed-loop FEC-MPC simulation and compute dynamic metrics."""
+    """Run closed-loop FEC-MPC simulation and compute dynamic metrics.
+
+    Parameters
+    ----------
+    ode_space:
+        ``"linear"`` (default) integrates ``dx/dt = S v(x, u) + Sw w`` with RK4 + Radau fallback.
+        ``"log"`` integrates ``dz/dt = exp(-z) * (S v(exp(z), u) + Sw w)`` in log-concentration
+        coordinates using log-RK4 + exact sparse-Jacobian Radau fallback, removing fractional-HA
+        derivative singularities as ``x -> 0+`` and preserving strict positivity.
+    """
+    if ode_space not in ("linear", "log"):
+        raise ValueError(f"Unknown ode_space '{ode_space}'; expected 'linear' or 'log'.")
     ctrl = FECMPCController(
         system, Q, R,
         dt_pred=dt if dt_pred is None else dt_pred,
@@ -434,6 +591,8 @@ def simulate_fec(
     )
     nsim = int(round((t_end - t_init) / dt))
     t_arr = t_init + dt * np.arange(nsim + 1)
+    S_sp = sp.csc_matrix(system.S) if ode_space == "log" else None
+    HA_sp = sp.csc_matrix(system.HA) if ode_space == "log" else None
 
     x_traj = np.full((system.nx, nsim + 1), np.nan, dtype=float)
     u_traj = np.full((system.nu, nsim + 1), np.nan, dtype=float)
@@ -469,39 +628,46 @@ def simulate_fec(
             u_next = np.minimum(u_next, system.u_max)
         u_now = u_next
 
-        x_cand = _rk4_step(system, t, x_now, u_now, dt)
-        if np.any(~np.isfinite(x_cand)) or np.any(x_cand <= 0):
-            n_evals = 0
-            max_evals = max(4000, 20 * system.nx)
-
-            def _guarded_rhs(tau: float, y: np.ndarray) -> np.ndarray:
-                nonlocal n_evals
-                n_evals += 1
-                if (
-                    n_evals > max_evals
-                    or np.any(~np.isfinite(y))
-                    or np.any(y <= 1e-12)
-                    or np.any(y > 1e6)
-                ):
-                    raise _IntegrationAbort()
-                return system.rhs(tau, y, u_now)
-
-            try:
-                sol = solve_ivp(
-                    _guarded_rhs,
-                    (t, t + dt),
-                    x_now,
-                    method="Radau",
-                    rtol=1e-6,
-                    atol=1e-8,
-                )
-            except _IntegrationAbort:
+        if ode_space == "log":
+            assert S_sp is not None and HA_sp is not None
+            x_cand = _integrate_step_log(system, t, float(t_arr[i + 1]), x_now, u_now, S_sp, HA_sp)
+            if x_cand is None or np.any(~np.isfinite(x_cand)) or np.any(x_cand <= 0):
                 converged = False
                 break
-            if not sol.success or np.any(~np.isfinite(sol.y[:, -1])) or np.any(sol.y[:, -1] <= 0):
-                converged = False
-                break
-            x_cand = sol.y[:, -1]
+        else:
+            x_cand = _rk4_step(system, t, x_now, u_now, dt)
+            if np.any(~np.isfinite(x_cand)) or np.any(x_cand <= 0):
+                n_evals = 0
+                max_evals = max(4000, 20 * system.nx)
+
+                def _guarded_rhs(tau: float, y: np.ndarray) -> np.ndarray:
+                    nonlocal n_evals
+                    n_evals += 1
+                    if (
+                        n_evals > max_evals
+                        or np.any(~np.isfinite(y))
+                        or np.any(y <= 1e-12)
+                        or np.any(y > 1e6)
+                    ):
+                        raise _IntegrationAbort()
+                    return system.rhs(tau, y, u_now)
+
+                try:
+                    sol = solve_ivp(
+                        _guarded_rhs,
+                        (t, t + dt),
+                        x_now,
+                        method="Radau",
+                        rtol=1e-6,
+                        atol=1e-8,
+                    )
+                except _IntegrationAbort:
+                    converged = False
+                    break
+                if not sol.success or np.any(~np.isfinite(sol.y[:, -1])) or np.any(sol.y[:, -1] <= 0):
+                    converged = False
+                    break
+                x_cand = sol.y[:, -1]
 
         x_now = x_cand
         last_idx = i + 1

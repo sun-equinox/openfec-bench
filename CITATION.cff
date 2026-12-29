@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use OpenFEC-Bench in your research, please cite it using the metadata below."
 type: software
 title: "OpenFEC-Bench: Closed-Loop Flux Exponent Control Benchmark for Genome-Scale Metabolic Models"
-version: "0.1.0-alpha"
+version: "0.2.0"
 date-released: "2026-12-29"
 authors:
   - family-names: "Sun"
@@ -23,3 +23,280 @@ keywords:
   - genome-scale metabolic models
   - systems biology
 license-url: "https://github.com/sun-equinox/openfec-bench/blob/main/LICENSE"
+references:
+  - type: conference-paper
+    title: "Flux exponent control predicts metabolic dynamics from network structure"
+    authors:
+      - family-names: "Xiao"
+        given-names: "Fangzhou"
+      - family-names: "Li"
+        given-names: "Jing Shuang"
+      - family-names: "Doyle"
+        given-names: "John C."
+    collection-title: "2023 American Control Conference (ACC)"
+    year: 2023
+    start: 1189
+    end: 1194
+    doi: "10.23919/ACC55779.2023.10156281"
+  - type: article
+    title: "COBRApy: COnstraints-Based Reconstruction and Analysis for Python"
+    authors:
+      - family-names: "Ebrahim"
+        given-names: "Ali"
+      - family-names: "Lerman"
+        given-names: "Joshua A."
+      - family-names: "Palsson"
+        given-names: "Bernhard Ø."
+      - family-names: "Hyduke"
+        given-names: "Daniel R."
+    journal: "BMC Systems Biology"
+    volume: 7
+    start: 74
+    year: 2013
+    doi: "10.1186/1752-0509-7-74"
+  - type: article
+    title: "COBRA-k: A powerful framework bridging constraint-based and kinetic metabolic modeling"
+    authors:
+      - family-names: "Bekiaris"
+        given-names: "Pavlos Stephanos"
+      - family-names: "Klamt"
+        given-names: "Steffen"
+    journal: "Science Advances"
+    volume: 12
+    issue: 4
+    year: 2026
+    doi: "10.1126/sciadv.aeb3022"
+  - type: article
+    title: "A compact model of Escherichia coli core and biosynthetic metabolism"
+    authors:
+      - family-names: "Corrao"
+        given-names: "Marco"
+      - family-names: "He"
+        given-names: "Hai"
+      - family-names: "Liebermeister"
+        given-names: "Wolfram"
+      - family-names: "Noor"
+        given-names: "Elad"
+      - family-names: "Bar-Even"
+        given-names: "Arren"
+    journal: "PLOS Computational Biology"
+    volume: 21
+    issue: 10
+    year: 2025
+    doi: "10.1371/journal.pcbi.1013564"
+  - type: article
+    title: "CatPred: a comprehensive framework for deep learning in vitro enzyme kinetic parameters"
+    authors:
+      - family-names: "Boorla"
+        given-names: "Veda Sheersh"
+      - family-names: "Maranas"
+        given-names: "Costas D."
+    journal: "Nature Communications"
+    volume: 16
+    issue: 1
+    start: 2072
+    year: 2025
+    doi: "10.1038/s41467-025-57215-9"
+  - type: article
+    title: "GotEnzymes2: expanding coverage of enzyme kinetics and thermal properties"
+    authors:
+      - family-names: "Lyu"
+        given-names: "Bingxue"
+      - family-names: "Wu"
+        given-names: "Ke"
+      - family-names: "Huang"
+        given-names: "Yuanyuan"
+      - family-names: "Anton"
+        given-names: "Mihail"
+      - family-names: "Li"
+        given-names: "Xiongwen"
+      - family-names: "Viknander"
+        given-names: "Sandra"
+      - family-names: "Anwer"
+        given-names: "Danish"
+      - family-names: "Yang"
+        given-names: "Yunfeng"
+      - family-names: "Lu"
+        given-names: "Diannan"
+      - family-names: "Kerkhoven"
+        given-names: "Eduard Johannes"
+      - family-names: "Zelezniak"
+        given-names: "Aleksej"
+      - family-names: "Gao"
+        given-names: "Dan"
+      - family-names: "Chen"
+        given-names: "Yu"
+      - family-names: "Li"
+        given-names: "Feiran"
+    journal: "Nucleic Acids Research"
+    volume: 54
+    issue: "D1"
+    start: "D583"
+    end: "D592"
+    year: 2026
+    doi: "10.1093/nar/gkaf1053"
+  - type: article
+    title: "Metabolite concentrations, fluxes and free energies imply efficient enzyme usage"
+    authors:
+      - family-names: "Park"
+        given-names: "Junyoung O."
+      - family-names: "Rubin"
+        given-names: "Sara A."
+      - family-names: "Xu"
+        given-names: "Yi-Fan"
+      - family-names: "Amador-Noguez"
+        given-names: "Daniel"
+      - family-names: "Fan"
+        given-names: "Jing"
+      - family-names: "Shlomi"
+        given-names: "Tomer"
+      - family-names: "Rabinowitz"
+        given-names: "Joshua D."
+    journal: "Nature Chemical Biology"
+    volume: 12
+    issue: 7
+    start: 482
+    end: 489
+    year: 2016
+    doi: "10.1038/nchembio.2077"
+  - type: article
+    title: "Absolute metabolite concentrations and implied enzyme active site occupancy in Escherichia coli"
+    authors:
+      - family-names: "Bennett"
+        given-names: "Bryson D."
+      - family-names: "Kimball"
+        given-names: "Elizabeth H."
+      - family-names: "Gao"
+        given-names: "Melissa"
+      - family-names: "Osterhout"
+        given-names: "Robin"
+      - family-names: "Van Dien"
+        given-names: "Stephen J."
+      - family-names: "Rabinowitz"
+        given-names: "Joshua D."
+    journal: "Nature Chemical Biology"
+    volume: 5
+    issue: 8
+    start: 593
+    end: 599
+    year: 2009
+    doi: "10.1038/nchembio.186"
+  - type: article
+    title: "Multiple high-throughput analyses monitor the response of E. coli to perturbations"
+    authors:
+      - family-names: "Ishii"
+        given-names: "Nobuyoshi"
+      - family-names: "Nakahigashi"
+        given-names: "Kenji"
+      - family-names: "Baba"
+        given-names: "Tomoya"
+      - family-names: "Robert"
+        given-names: "Martin"
+      - family-names: "Tomita"
+        given-names: "Masaru"
+    journal: "Science"
+    volume: 316
+    issue: 5824
+    start: 593
+    end: 597
+    year: 2007
+    doi: "10.1126/science.1132067"
+  - type: article
+    title: "Catabolic regulation analysis of Escherichia coli and its crp, mlc, mgsA, pgi and ptsG mutants"
+    authors:
+      - family-names: "Yao"
+        given-names: "Rui"
+      - family-names: "Hirose"
+        given-names: "Yuki"
+      - family-names: "Sarkar"
+        given-names: "Debasish"
+      - family-names: "Nakahigashi"
+        given-names: "Kenji"
+      - family-names: "Ye"
+        given-names: "Qin"
+      - family-names: "Shimizu"
+        given-names: "Kazuyuki"
+    journal: "Microbial Cell Factories"
+    volume: 10
+    start: 67
+    year: 2011
+    doi: "10.1186/1475-2859-10-67"
+  - type: article
+    title: "Control and regulation of acetate overflow in Escherichia coli"
+    authors:
+      - family-names: "Millard"
+        given-names: "Pierre"
+      - family-names: "Enjalbert"
+        given-names: "Brice"
+      - family-names: "Uttenweiler-Joseph"
+        given-names: "Sandrine"
+      - family-names: "Portais"
+        given-names: "Jean-Charles"
+      - family-names: "Létisse"
+        given-names: "Fabien"
+    journal: "eLife"
+    volume: 10
+    year: 2021
+    doi: "10.7554/eLife.63661"
+  - type: article
+    title: "The quantitative and condition-dependent Escherichia coli proteome"
+    authors:
+      - family-names: "Schmidt"
+        given-names: "Alexander"
+      - family-names: "Kochanowski"
+        given-names: "Karl"
+      - family-names: "Vedelaar"
+        given-names: "Sander"
+      - family-names: "Ahrné"
+        given-names: "Erik"
+      - family-names: "Aebersold"
+        given-names: "Ruedi"
+      - family-names: "Heinemann"
+        given-names: "Matthias"
+    journal: "Nature Biotechnology"
+    volume: 34
+    issue: 1
+    start: 104
+    end: 110
+    year: 2016
+    doi: "10.1038/nbt.3418"
+  - type: article
+    title: "OSQP: an operator splitting solver for quadratic programs"
+    authors:
+      - family-names: "Stellato"
+        given-names: "Bartolomeo"
+      - family-names: "Banjac"
+        given-names: "Goran"
+      - family-names: "Goulart"
+        given-names: "Paul"
+      - family-names: "Bemporad"
+        given-names: "Alberto"
+      - family-names: "Boyd"
+        given-names: "Stephen"
+    journal: "Mathematical Programming Computation"
+    volume: 12
+    issue: 4
+    start: 637
+    end: 672
+    year: 2020
+    doi: "10.1007/s12532-020-00179-2"
+  - type: article
+    title: "BiGG Models 2020: multi-strain genome-scale models and expansion across the phylogenetic tree"
+    authors:
+      - family-names: "Norsigian"
+        given-names: "Charles J."
+      - family-names: "Pusarla"
+        given-names: "Neha"
+      - family-names: "McConn"
+        given-names: "John Luke"
+      - family-names: "Yurkovich"
+        given-names: "James T."
+      - family-names: "Dräger"
+        given-names: "Andreas"
+    journal: "Nucleic Acids Research"
+    volume: 48
+    issue: "D1"
+    start: "D402"
+    end: "D406"
+    year: 2020
+    doi: "10.1093/nar/gkz1054"

@@ -44,6 +44,9 @@ def _bare_met_id(met: Any) -> str:
         return bm
     if isinstance(bm, (list, tuple)) and bm:
         return str(bm[0])
+    # Preserve generic SBML IDs (e.g., Yeast9 s_0834) instead of stripping to 's'
+    if re.match(r"^[a-z]_\d+$", met.id):
+        return met.id
     mid = re.sub(r"_[a-zA-Z0-9]+$", "", met.id)
     mid = re.sub(r"\[[a-zA-Z0-9]+\]$", "", mid)
     return mid

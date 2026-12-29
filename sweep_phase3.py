@@ -9,6 +9,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXP
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 import tracemalloc
@@ -25,6 +26,7 @@ if str(ROOT) not in sys.path:
 
 from openfec.cobrak_bridge import (
     build_ich360_three_generation_jobs,
+    load_ich360_steady_lookup,
     run_ich360_three_generation_job,
     run_three_generation_point,
 )
@@ -74,7 +76,33 @@ def _get_cached_species(model_id: str) -> tuple[Any, dict[str, float]]:
 
 
 _BASE_SYS_CACHE: dict[str, tuple[Any, str, str]] = {}
-_GE_SYS_CACHE: dict[str, tuple[Any, dict[str, Any], str, str]] = {}
+_GE_SYS_CACHE: dict[tuple[str, float | None], tuple[Any, dict[str, Any], str, str]] = {}
+
+ALL_PHASE3_TASKS: tuple[str, ...] = (
+    "cross_species",
+    "cross_species_dual",
+    "ecoli_4d_cube",
+    "catpred_closedloop",
+    "fiveway_closedloop",
+    "aux_ultra",
+    "scalability",
+    "cobrak_threeway",
+    "cobrak_ich360",
+)
+
+
+def _atomic_to_csv(df: pd.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / f".{path.name}.tmp.{os.getpid()}"
+    df.to_csv(tmp, index=False)
+    os.replace(tmp, path)
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / f".{path.name}.tmp.{os.getpid()}"
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def _get_cached_base_sys(model_id: str) -> tuple[Any, str, str]:
@@ -86,20 +114,26 @@ def _get_cached_base_sys(model_id: str) -> tuple[Any, str, str]:
     return _BASE_SYS_CACHE[model_id]
 
 
-def _get_cached_gotenzymes2_sys(model_id: str) -> tuple[Any, dict[str, Any], str, str]:
-    if model_id not in _GE_SYS_CACHE:
+def _get_cached_gotenzymes2_sys(
+    model_id: str,
+    max_kcat_s1: float | None = None,
+) -> tuple[Any, dict[str, Any], str, str]:
+    key = (model_id, max_kcat_s1)
+    if key not in _GE_SYS_CACHE:
         base_sys, dist_rid, key_met = _get_cached_base_sys(model_id)
-        ge_sys, meta = apply_gotenzymes2_to_species(base_sys, model_id)
-        _GE_SYS_CACHE[model_id] = (ge_sys, meta, dist_rid, key_met)
-    return _GE_SYS_CACHE[model_id]
+        ge_sys, meta = apply_gotenzymes2_to_species(base_sys, model_id, max_kcat_s1=max_kcat_s1)
+        _GE_SYS_CACHE[key] = (ge_sys, meta, dist_rid, key_met)
+    return _GE_SYS_CACHE[key]
 
 
 def _run_cs_dual_job(job: dict[str, Any]) -> dict[str, Any]:
     t0 = time.perf_counter()
     mid = job["model_id"]
     kmode = str(job["kinetics_mode"])
+    ode_space = str(job.get("ode_space", "linear"))
+    max_kcat_s1 = job.get("max_kcat_s1")
     if kmode == "gotenzymes2":
-        base_sys, meta, dist_rid, key_met = _get_cached_gotenzymes2_sys(mid)
+        base_sys, meta, dist_rid, key_met = _get_cached_gotenzymes2_sys(mid, max_kcat_s1=max_kcat_s1)
         ha_eff = base_sys.HA
     else:
         base_sys, dist_rid, key_met = _get_cached_base_sys(mid)
@@ -126,11 +160,12 @@ def _run_cs_dual_job(job: dict[str, Any]) -> dict[str, Any]:
     res = simulate_fec(
         sys_obj, Q=q_diag, R=r_diag,
         t_init=job["t_init"], t_end=job["t_end"], dt=job["dt"], T_horizon=job["T_horizon"],
-        t_disturb=0.0, key_state_idx=ki, discretization=disc,
+        t_disturb=0.0, key_state_idx=ki, discretization=disc, ode_space=ode_space,
     )
     m = res["metrics"]
     return {
         **job,
+        "ode_space": ode_space,
         "nx": sys_obj.nx,
         "nv": sys_obj.nv,
         "nu": sys_obj.nu,
@@ -153,6 +188,7 @@ def _run_cs_dual_job(job: dict[str, Any]) -> dict[str, Any]:
 def _run_cs_job(job: dict[str, Any]) -> dict[str, Any]:
     t0 = time.perf_counter()
     mid = job["model_id"]
+    ode_space = str(job.get("ode_space", "linear"))
     base_sys, dist_rid, key_met = _get_cached_base_sys(mid)
     w0 = np.asarray(base_sys.metadata["w0"], dtype=float)
     step = float(job["shock_frac"])
@@ -169,11 +205,12 @@ def _run_cs_job(job: dict[str, Any]) -> dict[str, Any]:
     res = simulate_fec(
         sys_obj, Q=q_diag, R=r_diag,
         t_init=job["t_init"], t_end=job["t_end"], dt=job["dt"], T_horizon=job["T_horizon"],
-        t_disturb=0.0, key_state_idx=ki, discretization=disc,
+        t_disturb=0.0, key_state_idx=ki, discretization=disc, ode_space=ode_space,
     )
     m = res["metrics"]
     out = {
         **job,
+        "ode_space": ode_space,
         "nx": sys_obj.nx,
         "nv": sys_obj.nv,
         "nu": sys_obj.nu,
@@ -192,13 +229,24 @@ def _run_cs_job(job: dict[str, Any]) -> dict[str, Any]:
 
 def _run_ck_job(job: dict[str, Any]) -> dict[str, Any]:
     return run_three_generation_point(
-        job["o2_cap"], job["atpm_shock_frac"], R_scale=job["R_scale"],
-        e_pool_g_gdw=job["e_pool_g_gdw"], dt=job["dt"], t_init=job["t_init"],
-        t_end=job["t_end"], T_horizon=job["T_horizon"],
+        job["o2_cap"],
+        job["atpm_shock_frac"],
+        R_scale=job["R_scale"],
+        e_pool_g_gdw=job["e_pool_g_gdw"],
+        dt=job["dt"],
+        t_init=job["t_init"],
+        t_end=job["t_end"],
+        T_horizon=job["T_horizon"],
+        ode_space=str(job.get("ode_space", "linear")),
     )
 
 
-def _run_scalability_suite(mode: str) -> pd.DataFrame:
+def _run_scalability_suite(
+    mode: str,
+    *,
+    ode_space: str = "linear",
+    include_log: bool = False,
+) -> pd.DataFrame:
     smoke = mode == "smoke"
     targets = (
         [("e_coli_core", "e_coli_core", False), ("iAB_RBC_283", "iAB_RBC_283", False), ("iIT341", "iIT341", False), ("iML1515_rich", "iML1515", True)]
@@ -210,6 +258,7 @@ def _run_scalability_suite(mode: str) -> pd.DataFrame:
             ("iML1515_rich", "iML1515", True), ("iJN1463_rich", "iJN1463", True),
         ]
     )
+    ode_spaces = ("linear", "log") if include_log else (ode_space,)
     rows: list[dict[str, Any]] = []
     for label, mid, rich in targets:
         try:
@@ -228,33 +277,43 @@ def _run_scalability_suite(mode: str) -> pd.DataFrame:
             n_steps = max(1, int(round(t_end / dt)))
             n_h = max(1, int(round(th / dt)))
             nz = sys_obj.nx * (n_h + 1) + sys_obj.nu * n_h + sys_obj.nx * n_h
-            methods = ("van_loan", "implicit_euler") if sys_obj.nv <= 300 else ("implicit_euler",)
-            for method in methods:
-                tracemalloc.start()
-                t0 = time.perf_counter()
-                res = simulate_fec(
-                    sys_obj, Q=q_diag, R=r_diag, t_init=0.0, t_end=t_end,
-                    dt=dt, T_horizon=th, t_disturb=0.0, key_state_idx=ki, discretization=method,
-                )
-                total_s = time.perf_counter() - t0
-                _, peak_bytes = tracemalloc.get_traced_memory()
-                tracemalloc.stop()
-                rows.append({
-                    "label": label, "model_id": mid, "rich_mode": rich, "method": method,
-                    "nx": sys_obj.nx, "nv": sys_obj.nv, "nu": sys_obj.nu, "nz_qp": nz,
-                    "n_steps": n_steps, "total_sec": round(total_s, 3),
-                    "avg_step_ms": round(1000.0 * total_s / n_steps, 2),
-                    "peak_ram_mb": round(peak_bytes / 1e6, 2),
-                    "ss_residual": float(sys_obj.metadata["steady_state_residual"]),
-                    "converged": bool(res["metrics"]["converged"]),
-                })
-                print(f"  [Scale] {label:14s} ({method:14s}) | nx={sys_obj.nx:3d}, nv={sys_obj.nv:4d}, nz={nz:5d} | {rows[-1]['avg_step_ms']:7.1f} ms/step | peak={rows[-1]['peak_ram_mb']:6.1f} MB | conv={rows[-1]['converged']}", flush=True)
+            for od in ode_spaces:
+                if od == "log":
+                    methods: tuple[str, ...] = ("implicit_euler",)
+                else:
+                    methods = ("van_loan", "implicit_euler") if sys_obj.nv <= 300 else ("implicit_euler",)
+                for method in methods:
+                    tracemalloc.start()
+                    t0 = time.perf_counter()
+                    res = simulate_fec(
+                        sys_obj, Q=q_diag, R=r_diag, t_init=0.0, t_end=t_end,
+                        dt=dt, T_horizon=th, t_disturb=0.0, key_state_idx=ki,
+                        discretization=method, ode_space=od,
+                    )
+                    total_s = time.perf_counter() - t0
+                    _, peak_bytes = tracemalloc.get_traced_memory()
+                    tracemalloc.stop()
+                    rows.append({
+                        "label": label, "model_id": mid, "rich_mode": rich,
+                        "method": method, "ode_space": od,
+                        "nx": sys_obj.nx, "nv": sys_obj.nv, "nu": sys_obj.nu, "nz_qp": nz,
+                        "n_steps": n_steps, "total_sec": round(total_s, 3),
+                        "avg_step_ms": round(1000.0 * total_s / n_steps, 2),
+                        "peak_ram_mb": round(peak_bytes / 1e6, 2),
+                        "ss_residual": float(sys_obj.metadata["steady_state_residual"]),
+                        "converged": bool(res["metrics"]["converged"]),
+                    })
+                    print(
+                        f"  [Scale] {label:14s} ({method:14s}, {od:6s}) | nx={sys_obj.nx:3d}, nv={sys_obj.nv:4d}, nz={nz:5d} "
+                        f"| {rows[-1]['avg_step_ms']:7.1f} ms/step | peak={rows[-1]['peak_ram_mb']:6.1f} MB | conv={rows[-1]['converged']}",
+                        flush=True,
+                    )
         except Exception as exc:
             print(f"  [Scale FAIL] {label}: {exc}", flush=True)
     return pd.DataFrame(rows)
 
 
-def _export_sciml_trajectories(model_ids: list[str], out_npz: Path) -> int:
+def _export_sciml_trajectories(model_ids: list[str], out_npz: Path, *, ode_space: str = "linear") -> int:
     payload: dict[str, np.ndarray] = {}
     count = 0
     for mid in model_ids:
@@ -267,6 +326,7 @@ def _export_sciml_trajectories(model_ids: list[str], out_npz: Path) -> int:
                 sys_obj, Q=q_diag, R=np.full(sys_obj.nu, 10.0),
                 t_init=-0.25, t_end=1.5, dt=0.05, T_horizon=0.35, t_disturb=0.0,
                 key_state_idx=ki, discretization="implicit_euler" if sys_obj.nv >= 80 else "van_loan",
+                ode_space=ode_space,
             )
             payload[f"{mid}__t"] = res["t"]
             payload[f"{mid}__x"] = res["x"].astype(np.float32)
@@ -279,13 +339,19 @@ def _export_sciml_trajectories(model_ids: list[str], out_npz: Path) -> int:
     return count
 
 
-def _export_sciml_trajectories_dual(model_ids: list[str], out_npz: Path) -> int:
+def _export_sciml_trajectories_dual(
+    model_ids: list[str],
+    out_npz: Path,
+    *,
+    ode_space: str = "linear",
+    max_kcat_s1: float | None = None,
+) -> int:
     payload: dict[str, np.ndarray] = {}
     count = 0
     for mid in model_ids:
         try:
             base_sys, _, key_met = build_species_fec_system(mid, shock_frac=0.6)
-            ge_sys, _ = apply_gotenzymes2_to_species(base_sys, mid)
+            ge_sys, _ = apply_gotenzymes2_to_species(base_sys, mid, max_kcat_s1=max_kcat_s1)
             ki = base_sys.metadata["state_index"][key_met]
             q_diag = np.full(base_sys.nx, 0.05)
             q_diag[ki] = 1.0
@@ -294,7 +360,7 @@ def _export_sciml_trajectories_dual(model_ids: list[str], out_npz: Path) -> int:
                 res = simulate_fec(
                     s_obj, Q=q_diag, R=np.full(s_obj.nu, 10.0),
                     t_init=-0.25, t_end=1.5, dt=0.05, T_horizon=0.35, t_disturb=0.0,
-                    key_state_idx=ki, discretization=disc,
+                    key_state_idx=ki, discretization=disc, ode_space=ode_space,
                 )
                 payload[f"{mid}__{kmode}__t"] = res["t"]
                 payload[f"{mid}__{kmode}__x"] = res["x"].astype(np.float32)
@@ -333,38 +399,88 @@ Closed-loop dynamic Flux Exponent Control (FEC-MPC) benchmark extending Xiao, Li
     (out_dir / "dataset_card_OpenFEC_Bench.md").write_text(card, encoding="utf-8")
 
 
-def main() -> None:
+def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="OpenFEC-Bench Phase 3 sweep")
     p.add_argument("--mode", choices=["smoke", "full"], default="smoke")
     p.add_argument("--modules", default="all")
     p.add_argument(
         "--only",
         default=None,
-        help="Comma-separated subset of modules to run (e.g. cobrak_ich360,fiveway_closedloop,cross_species_dual or all). Overrides --modules.",
+        help="Comma-separated subset of modules to run (legacy alias for --tasks). Overrides --modules.",
+    )
+    p.add_argument(
+        "--tasks",
+        default=None,
+        help=(
+            "Comma-separated subset of Phase 3 tasks to run "
+            f"({','.join(ALL_PHASE3_TASKS)}, or 'all'). Overrides --only and --modules."
+        ),
+    )
+    p.add_argument(
+        "--ode-space",
+        choices=["linear", "log"],
+        default="linear",
+        help="ODE integration coordinate space passed to simulate_fec (default: linear).",
+    )
+    p.add_argument(
+        "--max-kcat-s1",
+        type=float,
+        default=None,
+        help="Optional opt-in ceiling (s^-1) to filter GotEnzymes2 kcat outliers before Km aggregation.",
+    )
+    p.add_argument(
+        "--reuse-ich360-steady",
+        type=Path,
+        default=None,
+        help="Optional archived phase3_cobrak_ich360.csv to reuse verified IPOPT steady states.",
+    )
+    p.add_argument(
+        "--include-phase12",
+        action="store_true",
+        help="Also run sweep_phase1.py and sweep_phase2.py with matching --mode and --workers.",
+    )
+    p.add_argument(
+        "--scalability-include-log",
+        action="store_true",
+        help="Include additional ode_space=log rows alongside linear rows in phase3_scalability.csv.",
     )
     p.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     p.add_argument("--out-dir", type=Path, default=None)
-    args = p.parse_args()
+    return p
+
+
+def resolve_tasks(args: argparse.Namespace) -> tuple[str, ...]:
+    selector = args.tasks if args.tasks is not None else (args.only if args.only is not None else args.modules)
+    if selector == "all":
+        return ALL_PHASE3_TASKS
+    chosen = tuple(x.strip() for x in str(selector).split(",") if x.strip())
+    unknown = [t for t in chosen if t not in ALL_PHASE3_TASKS]
+    if unknown:
+        raise ValueError(f"Unknown task(s): {unknown}. Valid tasks: {ALL_PHASE3_TASKS}")
+    return chosen
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_arg_parser().parse_args(argv)
+    ode_space = str(args.ode_space)
+    max_kcat_s1 = args.max_kcat_s1
 
     out_dir = args.out_dir or (ROOT / "results" / ("phase3_smoke" if args.mode == "smoke" else "phase3"))
     out_dir.mkdir(parents=True, exist_ok=True)
-    all_mods = (
-        "cross_species",
-        "cross_species_dual",
-        "ecoli_4d_cube",
-        "catpred_closedloop",
-        "fiveway_closedloop",
-        "aux_ultra",
-        "scalability",
-        "cobrak_threeway",
-        "cobrak_ich360",
-    )
-    selector = args.only if args.only is not None else args.modules
-    mods = all_mods if selector == "all" else tuple(x.strip() for x in selector.split(",") if x.strip())
+    mods = resolve_tasks(args)
     smoke = args.mode == "smoke"
     ckpt_dir = out_dir / "checkpoints"
     ckpt_dir.mkdir(exist_ok=True)
-    summary: dict[str, Any] = {"mode": args.mode, "workers": args.workers}
+    summary: dict[str, Any] = {
+        "mode": args.mode,
+        "workers": args.workers,
+        "ode_space": ode_space,
+        "tasks": list(mods),
+    }
+    if max_kcat_s1 is not None:
+        summary["max_kcat_s1"] = float(max_kcat_s1)
+    if args.reuse_ich360_steady is not None:
+        summary["reuse_ich360_steady"] = str(args.reuse_ich360_steady)
 
     # Load verified species from catalog audit (keep fast subset in smoke)
     if CATALOG_OUT.exists():
@@ -380,23 +496,25 @@ def main() -> None:
         dt, t0, t1, th = (0.05, -0.25, 1.25, 0.3) if smoke else (0.05, -0.2, 1.3, 0.3)
         parts: list[pd.DataFrame] = []
         for mid in cs_models:
-            cpath = ckpt_dir / f"cs_{mid}.csv"
+            cpath = ckpt_dir / f"cs_{mid}_{ode_space}.csv"
             if cpath.exists() and not smoke:
                 parts.append(pd.read_csv(cpath))
                 continue
-            sp_jobs = [{"model_id": mid, "R_scale": float(rv), "shock_frac": float(sh), "sub_e": float(se), "dt": dt, "t_init": t0, "t_end": t1, "T_horizon": th}
-                       for rv in rs for sh in shs for se in subs]
-            print(f"[Phase 3:cross_species] {mid} | jobs={len(sp_jobs)} | workers={args.workers}", flush=True)
+            sp_jobs = [
+                {"model_id": mid, "R_scale": float(rv), "shock_frac": float(sh), "sub_e": float(se), "dt": dt, "t_init": t0, "t_end": t1, "T_horizon": th, "ode_space": ode_space}
+                for rv in rs for sh in shs for se in subs
+            ]
+            print(f"[Phase 3:cross_species] {mid} | jobs={len(sp_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
             with ProcessPoolExecutor(max_workers=args.workers) as pool:
                 df_sp = pd.DataFrame(list(pool.map(_run_cs_job, sp_jobs)))
-            df_sp.to_csv(cpath, index=False)
+            _atomic_to_csv(df_sp, cpath)
             parts.append(df_sp)
         df_cs = pd.concat(parts, ignore_index=True)
-        df_cs.to_csv(out_dir / "phase3_cross_species.csv", index=False)
+        _atomic_to_csv(df_cs, out_dir / "phase3_cross_species.csv")
         plot_phase3_cross_species(df_cs, out_dir / "phase3_cross_species.png")
         summary["cross_species_jobs"] = int(len(df_cs))
         summary["cross_species_conv_rate"] = round(float(df_cs["converged"].mean()), 4)
-        n_traj = _export_sciml_trajectories(cs_models[:3] if smoke else cs_models, out_dir / "sciml_trajectories.npz")
+        n_traj = _export_sciml_trajectories(cs_models[:3] if smoke else cs_models, out_dir / "sciml_trajectories.npz", ode_space=ode_space)
         summary["sciml_trajectories"] = n_traj
 
     if "cross_species_dual" in mods:
@@ -406,7 +524,7 @@ def main() -> None:
         dt, t0, t1, th = (0.05, -0.25, 1.25, 0.3) if smoke else (0.05, -0.2, 1.3, 0.3)
         parts_dual: list[pd.DataFrame] = []
         for mid in dual_models:
-            cpath = ckpt_dir / f"cs_dual_{mid}.csv"
+            cpath = ckpt_dir / f"cs_dual_{mid}_{ode_space}.csv"
             if cpath.exists() and not smoke:
                 parts_dual.append(pd.read_csv(cpath))
                 continue
@@ -421,67 +539,73 @@ def main() -> None:
                     "t_init": t0,
                     "t_end": t1,
                     "T_horizon": th,
+                    "ode_space": ode_space,
+                    **({"max_kcat_s1": float(max_kcat_s1)} if max_kcat_s1 is not None else {}),
                 }
                 for kmode in ("topology", "gotenzymes2")
                 for rv in rs
                 for sh in shs
             ]
-            print(f"[Phase 3:cross_species_dual] {mid} | jobs={len(sp_jobs)} | workers={args.workers}", flush=True)
+            print(f"[Phase 3:cross_species_dual] {mid} | jobs={len(sp_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
             with ProcessPoolExecutor(max_workers=args.workers) as pool:
                 df_sp = pd.DataFrame(list(pool.map(_run_cs_dual_job, sp_jobs)))
-            df_sp.to_csv(cpath, index=False)
+            _atomic_to_csv(df_sp, cpath)
             parts_dual.append(df_sp)
         df_dual = pd.concat(parts_dual, ignore_index=True)
-        df_dual.to_csv(out_dir / "phase3_cross_species_dual.csv", index=False)
+        _atomic_to_csv(df_dual, out_dir / "phase3_cross_species_dual.csv")
         plot_phase3_cross_species_dual(df_dual, out_dir / "phase3_cross_species_dual.png")
         summary["cross_species_dual_jobs"] = int(len(df_dual))
         summary["cross_species_dual_conv_rate"] = round(float(df_dual["converged"].mean()), 4)
-        n_traj_dual = _export_sciml_trajectories_dual(dual_models, out_dir / "sciml_trajectories_dual.npz")
+        n_traj_dual = _export_sciml_trajectories_dual(
+            dual_models, out_dir / "sciml_trajectories_dual.npz", ode_space=ode_space, max_kcat_s1=max_kcat_s1
+        )
         summary["sciml_trajectories_dual"] = n_traj_dual
 
     if "ecoli_4d_cube" in mods:
-        e_jobs = build_ecoli_4d_jobs(args.mode)
-        print(f"[Phase 3:ecoli_4d_cube] jobs={len(e_jobs)} | workers={args.workers}", flush=True)
+        e_jobs = build_ecoli_4d_jobs(args.mode, ode_space=ode_space)
+        print(f"[Phase 3:ecoli_4d_cube] jobs={len(e_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             df_4d = pd.DataFrame(list(pool.map(run_ecoli_4d_job, e_jobs)))
-        df_4d.to_csv(out_dir / "phase3_ecoli_4d_cube.csv", index=False)
+        _atomic_to_csv(df_4d, out_dir / "phase3_ecoli_4d_cube.csv")
         summary["ecoli_4d_jobs"] = int(len(df_4d))
         summary["ecoli_4d_conv_rate"] = round(float(df_4d["converged"].mean()), 4)
 
     if "catpred_closedloop" in mods:
-        cp_jobs = build_catpred_closedloop_jobs(args.mode)
-        print(f"[Phase 3:catpred_closedloop] jobs={len(cp_jobs)} | workers={args.workers}", flush=True)
+        cp_jobs = build_catpred_closedloop_jobs(args.mode, ode_space=ode_space)
+        print(f"[Phase 3:catpred_closedloop] jobs={len(cp_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             df_cp = pd.DataFrame(list(pool.map(run_catpred_closedloop_job, cp_jobs)))
-        df_cp.to_csv(out_dir / "phase3_catpred_closedloop.csv", index=False)
+        _atomic_to_csv(df_cp, out_dir / "phase3_catpred_closedloop.csv")
         summary["catpred_closedloop_jobs"] = int(len(df_cp))
         summary["catpred_closedloop_conv_rate"] = round(float(df_cp["converged"].mean()), 4)
 
     if "fiveway_closedloop" in mods:
-        fw_jobs = build_fiveway_closedloop_jobs(args.mode)
-        print(f"[Phase 3:fiveway_closedloop] jobs={len(fw_jobs)} | workers={args.workers}", flush=True)
+        fw_jobs = build_fiveway_closedloop_jobs(args.mode, ode_space=ode_space, max_kcat_s1=max_kcat_s1)
+        print(f"[Phase 3:fiveway_closedloop] jobs={len(fw_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             df_fw = pd.DataFrame(list(pool.map(run_fiveway_closedloop_job, fw_jobs)))
-        df_fw.to_csv(out_dir / "phase3_fiveway_closedloop.csv", index=False)
+        _atomic_to_csv(df_fw, out_dir / "phase3_fiveway_closedloop.csv")
         summary["fiveway_closedloop_jobs"] = int(len(df_fw))
         summary["fiveway_closedloop_conv_rate"] = round(float(df_fw["converged"].mean()), 4)
 
     if "aux_ultra" in mods:
-        au_jobs = build_aux_ultra_jobs(args.mode)
-        print(f"[Phase 3:aux_ultra] jobs={len(au_jobs)} | workers={args.workers}", flush=True)
+        au_jobs = build_aux_ultra_jobs(args.mode, ode_space=ode_space)
+        print(f"[Phase 3:aux_ultra] jobs={len(au_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             df_au = pd.DataFrame(list(pool.map(run_aux_ultra_job, au_jobs)))
-        df_au.to_csv(out_dir / "phase3_aux_ultra.csv", index=False)
+        _atomic_to_csv(df_au, out_dir / "phase3_aux_ultra.csv")
         summary["aux_ultra_jobs"] = int(len(df_au))
         summary["aux_ultra_conv_rate"] = round(float(df_au["converged"].mean()), 4)
 
     if "scalability" in mods:
-        print(f"[Phase 3:scalability] mode={args.mode}", flush=True)
-        df_sc = _run_scalability_suite(args.mode)
-        df_sc.to_csv(out_dir / "phase3_scalability.csv", index=False)
+        print(f"[Phase 3:scalability] mode={args.mode} | ode_space={ode_space} | include_log={args.scalability_include_log}", flush=True)
+        df_sc = _run_scalability_suite(args.mode, ode_space=ode_space, include_log=bool(args.scalability_include_log))
+        _atomic_to_csv(df_sc, out_dir / "phase3_scalability.csv")
         if not df_sc.empty:
-            plot_phase3_scalability(df_sc, out_dir / "phase3_scalability.png")
+            df_plot = df_sc[df_sc["ode_space"] == "linear"] if "ode_space" in df_sc.columns and (df_sc["ode_space"] == "linear").any() else df_sc
+            plot_phase3_scalability(df_plot, out_dir / "phase3_scalability.png")
         summary["scalability_max_nv"] = int(df_sc["nv"].max()) if not df_sc.empty else 0
+        summary["scalability_rows"] = int(len(df_sc))
 
     if "cobrak_threeway" in mods:
         o2s = [4.0, 12.0, 22.0] if smoke else [4.0, 8.0, 12.0, 16.0, 20.0, 22.0]
@@ -489,26 +613,48 @@ def main() -> None:
         pools = [0.25] if smoke else [0.15, 0.25, 0.40]
         rs = [11.6] if smoke else [2.0, 11.6, 50.0]
         dt, t0, t1, th = (0.04, -0.4, 1.6, 0.35) if smoke else (0.025, -0.5, 3.0, 0.5)
-        ck_jobs = [{"o2_cap": float(o), "atpm_shock_frac": float(s), "R_scale": float(r), "e_pool_g_gdw": float(ep), "dt": dt, "t_init": t0, "t_end": t1, "T_horizon": th}
-                   for o in o2s for s in shs for r in rs for ep in pools]
-        print(f"[Phase 3:cobrak_threeway] jobs={len(ck_jobs)} | workers={args.workers}", flush=True)
+        ck_jobs = [
+            {"o2_cap": float(o), "atpm_shock_frac": float(s), "R_scale": float(r), "e_pool_g_gdw": float(ep), "dt": dt, "t_init": t0, "t_end": t1, "T_horizon": th, "ode_space": ode_space}
+            for o in o2s for s in shs for r in rs for ep in pools
+        ]
+        print(f"[Phase 3:cobrak_threeway] jobs={len(ck_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             df_ck = pd.DataFrame(list(pool.map(_run_ck_job, ck_jobs)))
-        df_ck.to_csv(out_dir / "phase3_cobrak_threeway.csv", index=False)
+        _atomic_to_csv(df_ck, out_dir / "phase3_cobrak_threeway.csv")
         plot_phase3_cobrak_threeway(df_ck, out_dir / "phase3_cobrak_threeway.png")
         summary["cobrak_jobs"] = int(len(df_ck))
         summary["cobrak_backend"] = str(df_ck["cobrak_backend"].iloc[0]) if not df_ck.empty else "none"
 
     if "cobrak_ich360" in mods:
-        i360_jobs = build_ich360_three_generation_jobs(args.mode)
-        print(f"[Phase 3:cobrak_ich360] jobs={len(i360_jobs)} | workers={args.workers}", flush=True)
+        reuse_map = (
+            load_ich360_steady_lookup(args.reuse_ich360_steady)
+            if args.reuse_ich360_steady is not None
+            else None
+        )
+        i360_jobs = build_ich360_three_generation_jobs(
+            args.mode,
+            ode_space=ode_space,
+            reuse_steady_lookup=reuse_map,
+        )
+        if reuse_map is not None:
+            n_matched = sum(1 for j in i360_jobs if j.get("reuse_steady_row") is not None)
+            print(f"[Phase 3:cobrak_ich360] matched {n_matched}/{len(i360_jobs)} steady states from {args.reuse_ich360_steady}", flush=True)
+            summary["cobrak_ich360_reused_steady"] = n_matched
+        print(f"[Phase 3:cobrak_ich360] jobs={len(i360_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             df_i360 = pd.DataFrame(list(pool.map(run_ich360_three_generation_job, i360_jobs)))
-        df_i360.to_csv(out_dir / "phase3_cobrak_ich360.csv", index=False)
+        _atomic_to_csv(df_i360, out_dir / "phase3_cobrak_ich360.csv")
         plot_phase3_cobrak_threeway(df_i360, out_dir / "phase3_cobrak_ich360.png")
         summary["cobrak_ich360_jobs"] = int(len(df_i360))
         summary["cobrak_ich360_backend"] = str(df_i360["cobrak_backend"].iloc[0]) if not df_i360.empty else "none"
         summary["cobrak_ich360_conv_rate"] = round(float(df_i360["fec_converged"].mean()), 4) if not df_i360.empty else 0.0
+
+    if args.include_phase12:
+        for script_name in ("sweep_phase1.py", "sweep_phase2.py"):
+            cmd = [sys.executable, str(ROOT / script_name), "--mode", args.mode, "--workers", str(args.workers)]
+            print(f"[Phase 3:include_phase12] Running {' '.join(cmd)}", flush=True)
+            subprocess.run(cmd, check=True, cwd=str(ROOT))
+        summary["included_phase12"] = True
 
     summary["total_jobs"] = sum(
         int(summary.get(k, 0))
@@ -523,7 +669,7 @@ def main() -> None:
             "cobrak_ich360_jobs",
         )
     )
-    (out_dir / "phase3_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    _atomic_write_text(out_dir / "phase3_summary.json", json.dumps(summary, indent=2))
     _write_hf_card(out_dir, summary)
     print("[Phase 3] Done:", json.dumps(summary, indent=2))
 

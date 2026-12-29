@@ -9,6 +9,6 @@
   },
   "converged_rate": 1.0,
   "total_jobs": 350,
-  "elapsed_sec": 423.14,
-  "figure": "results/track2_stage2/track2_fiveway_pareto.png"
+  "elapsed_sec": 231.37,
+  "figure": "/home/sunrui/openfec-bench/results/track2/track2_fiveway_pareto.png"
 }

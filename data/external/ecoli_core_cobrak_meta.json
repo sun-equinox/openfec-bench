@@ -1,0 +1,35 @@
+{
+  "model_id": "e_coli_core",
+  "ref_o2_cap": 30.0,
+  "ref_glc_cap": 15.0,
+  "ref_e_pool_g_gdw": 0.5,
+  "R": 0.008314,
+  "T": 298.15,
+  "coverage": {
+    "total_reactions": 95,
+    "non_exchange_non_biomass": 74,
+    "mapped_base_reactions": 68,
+    "mapped_split_reactions": 103,
+    "exact_bigg_id": 48,
+    "exact_stoich_p_to_e": 19,
+    "exact_scalar_multiple": 1,
+    "coverage_frac_total": 0.7158,
+    "coverage_frac_metabolic": 0.9189
+  },
+  "mdf_verification": {
+    "n_grid_points_verified": 30,
+    "min_mdf_kJ_mol": 5.728589650257786,
+    "max_mdf_kJ_mol": 10.33316595667884,
+    "min_active_thermo_rxns": 34,
+    "max_active_thermo_rxns": 42
+  },
+  "variability_dict_counts": {
+    "total_keys": 414,
+    "reactions": 141,
+    "metabolites": 72,
+    "f_var": 103,
+    "enzymes": 59,
+    "kappa_substrates": 39,
+    "kappa_products": 0
+  }
+}

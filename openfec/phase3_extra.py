@@ -56,14 +56,22 @@ def _get_iml_ref() -> tuple[Any, dict[str, float]]:
     return _REF_CACHE[key]
 
 
-def build_ecoli_4d_jobs(mode: str) -> list[dict[str, Any]]:
+def _validate_ode_space(ode_space: str) -> str:
+    val = str(ode_space).strip().lower()
+    if val not in ("linear", "log"):
+        raise ValueError(f"Unknown ode_space {ode_space!r}; expected 'linear' or 'log'.")
+    return val
+
+
+def build_ecoli_4d_jobs(mode: str, *, ode_space: str = "linear") -> list[dict[str, Any]]:
+    ode = _validate_ode_space(ode_space)
     smoke = mode == "smoke"
     o2s = [4.0, 12.0] if smoke else [4.0, 8.0, 12.0, 16.0, 20.0, 22.0]
     shs = [0.4, 1.0] if smoke else np.linspace(0.2, 1.6, 15).tolist()
     rs = [2.0, 20.0] if smoke else np.logspace(np.log10(0.2), np.log10(300.0), 20).tolist()
     subs = [0.5, 1.0] if smoke else np.linspace(0.15, 1.25, 10).tolist()
     return [
-        {"o2_cap": float(o), "shock_frac": float(sh), "R_scale": float(rv), "sub_e": float(se)}
+        {"o2_cap": float(o), "shock_frac": float(sh), "R_scale": float(rv), "sub_e": float(se), "ode_space": ode}
         for o in o2s for sh in shs for rv in rs for se in subs
     ]
 
@@ -108,14 +116,17 @@ def run_ecoli_4d_job(job: dict[str, Any]) -> dict[str, Any]:
     qd[mi["atp_c"]] = 1.0
     if "nadh_c" in mi:
         qd[mi["nadh_c"]] = 0.3
+    ode_space = _validate_ode_space(str(job.get("ode_space", "linear")))
     res = simulate_fec(
         s, Q=qd, R=np.full(s.nu, job["R_scale"]),
         t_init=-0.2, t_end=1.3, dt=0.05, T_horizon=0.3, t_disturb=0.0,
         key_state_idx=mi["atp_c"], discretization="implicit_euler",
+        ode_space=ode_space,
     )
     m = res["metrics"]
     return {
         **job,
+        "ode_space": ode_space,
         "converged": bool(m["converged"]),
         "max_slack": float(m["max_slack"]),
         "atp_min": float(m["key_state_min_post"]),
@@ -178,18 +189,26 @@ def load_gotenzymes2_kinetics(
     *,
     organism: str = "ecoli",
     default_x_mM: float | None = None,
+    max_kcat_s1: float | None = None,
 ) -> list[dict[str, Any]]:
     """Load GotEnzymes2 Km kinetics for ``model_id`` formatted for ``apply_kinetic_table``.
 
-    Aggregates multiple isozymes/subunits per ``(reaction_id, substrate_id)`` via median ``km_mM``
-    and pairs each substrate with curated ``[S]`` from ``metabolite_conc_curated.csv``.
+    Note: Decoupled FEC-MPC uses ``km_mM`` only (not ``kcat_s1``). Pass opt-in
+    ``max_kcat_s1`` (default ``None``) to exclude rows with ``kcat_s1 > max_kcat_s1``
+    (e.g., ``1e4`` s^-1 to guard against GotEnzymes2 outliers like ``STM_v1_0`` ``TKT2``
+    at ``104,000 s^-1``) before aggregating median ``km_mM`` per ``(reaction_id, substrate_id)``.
     """
+    if max_kcat_s1 is not None and float(max_kcat_s1) <= 0.0:
+        raise ValueError(f"max_kcat_s1 must be positive when set; got {max_kcat_s1!r}")
     df = _ext_load_gotenzymes2_kinetics(model_id)
     if df.empty:
         return []
     df = df.dropna(subset=["reaction_id", "substrate_id", "km_mM"]).copy()
     df["km_mM"] = pd.to_numeric(df["km_mM"], errors="coerce")
     df = df[np.isfinite(df["km_mM"]) & (df["km_mM"] > 0.0)]
+    if max_kcat_s1 is not None and "kcat_s1" in df.columns and not df.empty:
+        kcat_vals = pd.to_numeric(df["kcat_s1"], errors="coerce")
+        df = df[~(kcat_vals.notna() & (kcat_vals > float(max_kcat_s1)))].copy()
     if df.empty:
         return []
     conc_map = load_curated_concentrations(organism, include_base_ids=True)
@@ -281,14 +300,15 @@ def filter_substrate_kinetic_rows(base_sys: Any, rows: list[dict[str, Any]]) -> 
     return filtered
 
 
-def build_catpred_closedloop_jobs(mode: str) -> list[dict[str, Any]]:
+def build_catpred_closedloop_jobs(mode: str, *, ode_space: str = "linear") -> list[dict[str, Any]]:
+    ode = _validate_ode_space(ode_space)
     smoke = mode == "smoke"
     n_core = 2 if smoke else 200
     r_core = [2.0, 20.0] if smoke else np.logspace(np.log10(0.2), np.log10(300.0), 20).tolist()
     n_iml = 1 if smoke else 200
     r_iml = [10.0] if smoke else np.logspace(np.log10(0.5), np.log10(150.0), 10).tolist()
-    jobs = [{"model": "e_coli_core", "draw_id": d, "R_scale": float(rv)} for d in range(n_core) for rv in r_core]
-    jobs += [{"model": "iML1515", "draw_id": d, "R_scale": float(rv)} for d in range(n_iml) for rv in r_iml]
+    jobs = [{"model": "e_coli_core", "draw_id": d, "R_scale": float(rv), "ode_space": ode} for d in range(n_core) for rv in r_core]
+    jobs += [{"model": "iML1515", "draw_id": d, "R_scale": float(rv), "ode_space": ode} for d in range(n_iml) for rv in r_iml]
     return jobs
 
 
@@ -344,13 +364,18 @@ FIVEWAY_SOURCES: tuple[str, ...] = (
     "gotenzymes2",
 )
 
-_FIVEWAY_TABLE_CACHE: dict[tuple[str, str], list[dict[str, Any]]] = {}
+_FIVEWAY_TABLE_CACHE: dict[tuple[str, str, float | None], list[dict[str, Any]]] = {}
 
 
-def _get_fiveway_rows(model_name: str, kinetics_source: str) -> list[dict[str, Any]]:
+def _get_fiveway_rows(
+    model_name: str,
+    kinetics_source: str,
+    *,
+    max_kcat_s1: float | None = None,
+) -> list[dict[str, Any]]:
     if kinetics_source == "ideal_ha1":
         return []
-    key = (model_name, kinetics_source)
+    key = (model_name, kinetics_source, max_kcat_s1)
     if key not in _FIVEWAY_TABLE_CACHE:
         if kinetics_source == "ich360_exp_ref":
             _FIVEWAY_TABLE_CACHE[key] = load_ich360_kinetics(referenced_only=True, organism="ecoli")
@@ -359,18 +384,26 @@ def _get_fiveway_rows(model_name: str, kinetics_source: str) -> list[dict[str, A
         elif kinetics_source in ("catpred_mean", "catpred_uq"):
             _FIVEWAY_TABLE_CACHE[key] = _get_cat_rows(model_name)
         elif kinetics_source == "gotenzymes2":
-            _FIVEWAY_TABLE_CACHE[key] = load_gotenzymes2_kinetics(model_name, organism="ecoli")
+            _FIVEWAY_TABLE_CACHE[key] = load_gotenzymes2_kinetics(
+                model_name, organism="ecoli", max_kcat_s1=max_kcat_s1
+            )
         else:
             raise ValueError(f"Unknown kinetics_source: {kinetics_source!r}")
     return _FIVEWAY_TABLE_CACHE[key]
 
 
-def build_fiveway_closedloop_jobs(mode: str = "smoke") -> list[dict[str, Any]]:
+def build_fiveway_closedloop_jobs(
+    mode: str = "smoke",
+    *,
+    ode_space: str = "linear",
+    max_kcat_s1: float | None = None,
+) -> list[dict[str, Any]]:
     """Build 5-way downstream kinetics closed-loop Pareto jobs on e_coli_core and iML1515.
 
     Compares ``ideal_ha1``, ``ich360_exp_ref``, ``ich360_exp_all``, ``catpred_mean``,
     ``catpred_uq`` (Monte Carlo draws via ``km_sd_total``), and ``gotenzymes2``.
     """
+    ode = _validate_ode_space(ode_space)
     smoke = mode == "smoke"
     r_core = [2.0, 20.0] if smoke else np.logspace(np.log10(0.2), np.log10(300.0), 15).tolist()
     n_uq_core = 2 if smoke else 50
@@ -385,12 +418,16 @@ def build_fiveway_closedloop_jobs(mode: str = "smoke") -> list[dict[str, Any]]:
     ):
         for src in det_sources:
             for rv in r_grid:
-                jobs.append({
+                job_d: dict[str, Any] = {
                     "model": model_name,
                     "kinetics_source": src,
                     "draw_id": -1,
                     "R_scale": float(rv),
-                })
+                    "ode_space": ode,
+                }
+                if max_kcat_s1 is not None:
+                    job_d["max_kcat_s1"] = float(max_kcat_s1)
+                jobs.append(job_d)
         for d in range(n_uq):
             for rv in r_grid:
                 jobs.append({
@@ -398,6 +435,7 @@ def build_fiveway_closedloop_jobs(mode: str = "smoke") -> list[dict[str, Any]]:
                     "kinetics_source": "catpred_uq",
                     "draw_id": int(d),
                     "R_scale": float(rv),
+                    "ode_space": ode,
                 })
     return jobs
 
@@ -422,7 +460,8 @@ def run_fiveway_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
     else:
         raise ValueError(f"Unsupported model for five-way closed-loop job: {model_name!r}")
 
-    raw_rows = _get_fiveway_rows(model_name, source)
+    max_kcat_s1 = job.get("max_kcat_s1")
+    raw_rows = _get_fiveway_rows(model_name, source, max_kcat_s1=max_kcat_s1)
     if source == "catpred_uq":
         rng = np.random.default_rng(80000 + draw_id)
         rows = [
@@ -455,6 +494,7 @@ def run_fiveway_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
     if model_name == "e_coli_core" and "nadh_c" in s.metadata["state_index"]:
         qd[s.metadata["state_index"]["nadh_c"]] = 0.3
 
+    ode_space = _validate_ode_space(str(job.get("ode_space", "linear")))
     res = simulate_fec(
         s,
         Q=qd,
@@ -466,6 +506,7 @@ def run_fiveway_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
         t_disturb=0.0,
         key_state_idx=ki,
         discretization="implicit_euler",
+        ode_space=ode_space,
     )
     m = res["metrics"]
     return {
@@ -473,6 +514,7 @@ def run_fiveway_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
         "kinetics_source": source,
         "draw_id": draw_id,
         "R_scale": float(job["R_scale"]),
+        "ode_space": ode_space,
         "nv": int(s.nv),
         "n_applied_km": int(len(applied_rows)),
         "mean_eps": float(mean_eps),
@@ -515,15 +557,18 @@ def run_catpred_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
         s = apply_kinetic_table(s, applied_rows)
     qd = np.full(s.nx, 0.05)
     qd[ki] = 1.0
+    ode_space = _validate_ode_space(str(job.get("ode_space", "linear")))
     res = simulate_fec(
         s, Q=qd, R=np.full(s.nu, job["R_scale"]),
         t_init=-0.2 if model_name == "e_coli_core" else 0.0,
         t_end=t1, dt=dt, T_horizon=th, t_disturb=0.0,
         key_state_idx=ki, discretization="implicit_euler",
+        ode_space=ode_space,
     )
     m = res["metrics"]
     return {
         "model": model_name, "draw_id": int(job["draw_id"]), "R_scale": float(job["R_scale"]),
+        "ode_space": ode_space,
         "nv": s.nv, "n_applied_km": int(len(applied_rows)),
         "converged": bool(m["converged"]),
         "atp_min": float(m["key_state_min_post"]),
@@ -534,26 +579,27 @@ def run_catpred_closedloop_job(job: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_aux_ultra_jobs(mode: str) -> list[dict[str, Any]]:
+def build_aux_ultra_jobs(mode: str, *, ode_space: str = "linear") -> list[dict[str, Any]]:
+    ode = _validate_ode_space(ode_space)
     smoke = mode == "smoke"
     if smoke:
         return [
-            {"sub": "sys2", "p1": 2.0, "p2": 0.3, "p3": 1.0},
-            {"sub": "sys2", "p1": 10.0, "p2": 0.6, "p3": 2.0},
-            {"sub": "sys3", "p1": 2.0, "p2": 0.3, "p3": 0.55},
-            {"sub": "sys3", "p1": 15.0, "p2": 0.6, "p3": 1.2},
+            {"sub": "sys2", "p1": 2.0, "p2": 0.3, "p3": 1.0, "ode_space": ode},
+            {"sub": "sys2", "p1": 10.0, "p2": 0.6, "p3": 2.0, "ode_space": ode},
+            {"sub": "sys3", "p1": 2.0, "p2": 0.3, "p3": 0.55, "ode_space": ode},
+            {"sub": "sys3", "p1": 15.0, "p2": 0.6, "p3": 1.2, "ode_space": ode},
         ]
     jobs: list[dict[str, Any]] = []
     # 10,000 Sys2 jobs: 25 ratios x 20 shocks x 20 r_base
     for rt in np.logspace(np.log10(0.1), np.log10(80.0), 25):
         for sh in np.linspace(0.05, 0.85, 20):
             for rb in np.logspace(np.log10(0.5), np.log10(20.0), 20):
-                jobs.append({"sub": "sys2", "p1": float(rt), "p2": float(sh), "p3": float(rb)})
+                jobs.append({"sub": "sys2", "p1": float(rt), "p2": float(sh), "p3": float(rb), "ode_space": ode})
     # 10,000 Sys3 jobs: 25 r_oxp x 20 caps x 20 shocks
     for ro in np.logspace(np.log10(0.3), np.log10(150.0), 25):
         for cp in np.linspace(0.51, 1.8, 20):
             for sh in np.linspace(0.1, 0.85, 20):
-                jobs.append({"sub": "sys3", "p1": float(ro), "p2": float(sh), "p3": float(cp)})
+                jobs.append({"sub": "sys3", "p1": float(ro), "p2": float(sh), "p3": float(cp), "ode_space": ode})
     return jobs
 
 
@@ -568,10 +614,15 @@ def run_aux_ultra_job(job: dict[str, Any]) -> dict[str, Any]:
         q = np.diag([0.12, 0.12, 0.18, 0.45])
         r = np.diag([2.0, 2.0, 2.0, job["p1"]])
         ki = 3
-    res = simulate_fec(s, Q=q, R=r, t_init=-1.0, t_end=10.0, dt=0.05, T_horizon=0.8, t_disturb=0.0, key_state_idx=ki)
+    ode_space = _validate_ode_space(str(job.get("ode_space", "linear")))
+    res = simulate_fec(
+        s, Q=q, R=r, t_init=-1.0, t_end=10.0, dt=0.05, T_horizon=0.8,
+        t_disturb=0.0, key_state_idx=ki, ode_space=ode_space,
+    )
     m = res["metrics"]
     return {
         **job,
+        "ode_space": ode_space,
         "converged": bool(m["converged"]),
         "key_min": float(m["key_state_min_post"]),
         "control_effort": float(m["control_effort"]),

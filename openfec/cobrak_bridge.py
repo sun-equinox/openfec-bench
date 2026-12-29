@@ -35,6 +35,44 @@ from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_KINETICS_CSV = ROOT / "results" / "track2" / "ecoli_core_catpred_kinetics.csv"
 ICH360_VA_JSON = ROOT / "data" / "external" / "ich360_variability_dict.json"
+ECOLI_CORE_DRG0_JSON = ROOT / "data" / "external" / "ecoli_core_drg0.json"
+ECOLI_CORE_VA_JSON = ROOT / "data" / "external" / "ecoli_core_variability_dict.json"
+
+_ECOLI_CORE_COBRAK_CACHE: dict[str, Any] = {}
+_DEFAULT_KINETIC_IGNORED = ("co2_c", "co2_e", "h2o_c", "h2o_e", "h_c", "h_e", "pi_c", "pi_e")
+_FIXED_ACTIVITY_METS = frozenset({"h_c", "h2o_c", "h_e", "h2o_e"})
+_DEFAULT_LOG_MIN_CONC = float(np.log(1e-6))
+_DEFAULT_LOG_MAX_CYTO = float(np.log(0.1))
+_DEFAULT_LOG_MAX_EXTRA = float(np.log(0.2))
+
+
+def load_ecoli_core_drg0(path: Path | None = None) -> dict[str, Any]:
+    """Load cached e_coli_core thermodynamic payload (dG0, conc_ranges, R, T)."""
+    target = Path(path) if path is not None else ECOLI_CORE_DRG0_JSON
+    key = f"drg0|{target}"
+    if key in _ECOLI_CORE_COBRAK_CACHE:
+        return _ECOLI_CORE_COBRAK_CACHE[key]
+    if not target.exists():
+        return {}
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    _ECOLI_CORE_COBRAK_CACHE[key] = payload
+    return payload
+
+
+def load_ecoli_core_variability_dict(
+    path: Path | None = None,
+) -> dict[str, tuple[float, float]] | None:
+    """Load precomputed e_coli_core COBRA-k FVA/concentration variability_dict."""
+    target = Path(path) if path is not None else ECOLI_CORE_VA_JSON
+    key = f"va|{target}"
+    if key in _ECOLI_CORE_COBRAK_CACHE:
+        return _ECOLI_CORE_COBRAK_CACHE[key]
+    if not target.exists():
+        return None
+    raw = json.loads(target.read_text(encoding="utf-8"))
+    va = {str(k): (float(v[0]), float(v[1])) for k, v in raw.items()}
+    _ECOLI_CORE_COBRAK_CACHE[key] = va
+    return va
 
 _ICH360_BUFFERED = frozenset(
     set(DEFAULT_BUFFERED_METABOLITES)
@@ -259,16 +297,46 @@ def _run_native_cobrak_lp_and_nlp(
                 k: (float(v[0]), float(v[1])) for k, v in variability_dict.items()
             }
             for r_id, rxn in ck_model.reactions.items():
+                r_min = float(getattr(rxn, "min_flux", 0.0) or 0.0)
+                r_max_raw = getattr(rxn, "max_flux", None)
                 if r_id in base_v_dict:
                     lo, hi = base_v_dict[r_id]
-                    r_min = float(getattr(rxn, "min_flux", 0.0) or 0.0)
-                    r_max_raw = getattr(rxn, "max_flux", None)
                     r_max = float(r_max_raw) if r_max_raw is not None else hi
                     new_lo = max(lo, r_min)
                     new_hi = min(hi, r_max)
                     if new_lo > new_hi:
                         new_lo, new_hi = r_min, max(r_min, r_max)
                     base_v_dict[r_id] = (new_lo, new_hi)
+                else:
+                    r_max = float(r_max_raw) if r_max_raw is not None else max(r_min, 1000.0)
+                    base_v_dict[r_id] = (r_min, max(r_min, r_max))
+            for m_id, met in getattr(ck_model, "metabolites", {}).items():
+                m_lo = getattr(met, "log_min_conc", None)
+                m_hi = getattr(met, "log_max_conc", None)
+                if m_lo is not None and m_hi is not None:
+                    xk = f"x_{m_id}"
+                    if xk in base_v_dict:
+                        vlo, vhi = base_v_dict[xk]
+                        nlo, nhi = max(vlo, float(m_lo)), min(vhi, float(m_hi))
+                        base_v_dict[xk] = (nlo, nhi) if nlo <= nhi else (float(m_lo), float(m_hi))
+                    else:
+                        base_v_dict[xk] = (float(m_lo), float(m_hi))
+            enzymes_map = getattr(ck_model, "enzymes", None) or {}
+            if enzymes_map and e_pool_g_gdw > 0.0:
+                for r_id, rxn in ck_model.reactions.items():
+                    erd = getattr(rxn, "enzyme_reaction_data", None)
+                    if erd is None:
+                        continue
+                    for eid in getattr(erd, "identifiers", None) or ():
+                        enz = enzymes_map.get(eid)
+                        mw = float(getattr(enz, "molecular_weight", 0.0) or 0.0) if enz is not None else 0.0
+                        if mw > 0.0:
+                            ek = f"enzyme_{eid}_of_{r_id}"
+                            e_max = float(e_pool_g_gdw) / mw
+                            if ek in base_v_dict:
+                                base_v_dict[ek] = (max(0.0, base_v_dict[ek][0]), e_max)
+                            else:
+                                base_v_dict[ek] = (0.0, e_max)
         else:
             base_v_dict = {}
             for r_id, val in lp_opt.items():
@@ -347,6 +415,120 @@ def _run_native_cobrak_lp_and_nlp(
     }
 
 
+def build_ecoli_core_cobrak_payload(
+    model: Any,
+    per_rxn: dict[str, dict[str, float]],
+    fec_rows: list[dict[str, Any]],
+    *,
+    e_pool_g_gdw: float = 0.25,
+    dg0_by_rxn: dict[str, float] | None = None,
+    dg0_data: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a native COBRA-k model payload for e_coli_core with _fw/_bw splits and dG0."""
+    thermo = dg0_data if dg0_data is not None else load_ecoli_core_drg0()
+    r_const = float(thermo.get("R", 0.008314))
+    t_kelvin = float(thermo.get("T", 298.15))
+    ignored = list(thermo.get("kinetic_ignored_metabolites", _DEFAULT_KINETIC_IGNORED))
+    ignored_set = set(ignored)
+    conc_ranges = thermo.get("conc_ranges", {})
+
+    split_dg0: dict[str, float] = {}
+    if dg0_by_rxn is not None:
+        for k, val in dg0_by_rxn.items():
+            if val is None:
+                continue
+            fval = float(val)
+            if k.endswith(("_fw", "_bw")):
+                split_dg0[k] = fval
+            else:
+                split_dg0[f"{k}_fw"] = fval
+                split_dg0[f"{k}_bw"] = -fval
+    elif thermo.get("dG0_by_split_rxn"):
+        split_dg0 = {str(k): float(v) for k, v in thermo["dG0_by_split_rxn"].items() if v is not None}
+    elif thermo.get("dG0_by_base_rxn"):
+        for k, v in thermo["dG0_by_base_rxn"].items():
+            if v is not None:
+                split_dg0[f"{k}_fw"] = float(v)
+                split_dg0[f"{k}_bw"] = -float(v)
+    split_unc = thermo.get("dG0_uncertainty_by_split_rxn", {})
+
+    metabolites: dict[str, dict[str, Any]] = {}
+    for m in model.metabolites:
+        if m.id in conc_ranges:
+            lo, hi = float(conc_ranges[m.id][0]), float(conc_ranges[m.id][1])
+        elif m.id in _FIXED_ACTIVITY_METS:
+            lo, hi = 0.0, 0.0
+        elif m.id.endswith("_e"):
+            lo, hi = _DEFAULT_LOG_MIN_CONC, _DEFAULT_LOG_MAX_EXTRA
+        else:
+            lo, hi = _DEFAULT_LOG_MIN_CONC, _DEFAULT_LOG_MAX_CYTO
+        metabolites[m.id] = {"name": m.name, "log_min_conc": lo, "log_max_conc": hi}
+
+    enzymes: dict[str, dict[str, Any]] = {}
+    reactions: dict[str, dict[str, Any]] = {}
+    km_by_rxn: dict[str, dict[str, float]] = {}
+    for row in fec_rows:
+        km_by_rxn.setdefault(row["reaction_id"], {})[row["substrate_id"]] = float(row["km_mM"]) * 1e-3  # M
+
+    for r in model.reactions:
+        stoich = {m.id: float(c) for m, c in r.metabolites.items()}
+        lb, ub = float(r.lower_bound), float(r.upper_bound)
+        erd_fwd: dict[str, Any] | None = None
+        erd_bw: dict[str, Any] | None = None
+        if r.id in per_rxn:
+            eid = f"E_{r.id}"
+            enzymes[eid] = {"molecular_weight": float(per_rxn[r.id]["mw_kda"]), "name": eid}
+            raw_kms = km_by_rxn.get(r.id, {})
+            fwd_subs = {mid for mid, coeff in stoich.items() if coeff < 0.0 and mid not in ignored_set}
+            bw_subs = {mid for mid, coeff in stoich.items() if coeff > 0.0 and mid not in ignored_set}
+            # Map Km entries strictly to actual non-ignored substrates in each direction.
+            erd_fwd = {
+                "identifiers": [eid],
+                "k_cat": float(per_rxn[r.id]["kcat_h1"]),
+                "k_ms": {mid: km for mid, km in raw_kms.items() if mid in fwd_subs},
+            }
+            erd_bw = {
+                "identifiers": [eid],
+                "k_cat": float(per_rxn[r.id]["kcat_h1"]),
+                "k_ms": {mid: km for mid, km in raw_kms.items() if mid in bw_subs},
+            }
+        if ub > 0.0 or lb >= 0.0:
+            fw_id = f"{r.id}_fw"
+            reactions[fw_id] = {
+                "stoichiometries": stoich,
+                "min_flux": max(0.0, lb),
+                "max_flux": max(0.0, ub),
+                "dG0": split_dg0.get(fw_id),
+                "dG0_uncertainty": split_unc.get(fw_id),
+                "enzyme_reaction_data": erd_fwd,
+            }
+        if lb < 0.0:
+            bw_id = f"{r.id}_bw"
+            reactions[bw_id] = {
+                "stoichiometries": {mid: -val for mid, val in stoich.items()},
+                "min_flux": max(0.0, -ub),
+                "max_flux": max(0.0, -lb),
+                "dG0": split_dg0.get(bw_id),
+                "dG0_uncertainty": split_unc.get(bw_id),
+                "enzyme_reaction_data": erd_bw,
+            }
+
+    return {
+        "metabolites": metabolites,
+        "reactions": reactions,
+        "enzymes": enzymes,
+        "max_prot_pool": float(e_pool_g_gdw),
+        "R": r_const,
+        "T": t_kelvin,
+        "kinetic_ignored_metabolites": ignored,
+        "fwd_suffix": "_fw",
+        "rev_suffix": "_bw",
+        "max_conc_sum": 0.4,
+        "conc_sum_ignore_prefixes": ["h2o_", "h_"],
+        "conc_sum_include_suffixes": ["_c"],
+    }
+
+
 def _solve_cobrak_native_or_fallback(
     model: Any,
     per_rxn: dict[str, dict[str, float]],
@@ -354,6 +536,8 @@ def _solve_cobrak_native_or_fallback(
     *,
     e_pool_g_gdw: float = 0.25,
     dg0_by_rxn: dict[str, float] | None = None,
+    dg0_data: dict[str, Any] | None = None,
+    variability_dict: dict[str, tuple[float, float]] | None = None,
 ) -> dict[str, Any]:
     """Run native COBRA-k LP + nonlinear NLP if installed; otherwise SciPy fixed-saturation LP proxy."""
     fallback_reasons: list[str] = []
@@ -361,64 +545,68 @@ def _solve_cobrak_native_or_fallback(
         try:
             from cobrak.dataclasses import Enzyme, EnzymeReactionData, Metabolite, Model, Reaction
 
-            mets = {m.id: Metabolite(name=m.name) for m in model.metabolites}
-            enzymes: dict[str, Enzyme] = {}
+            payload = build_ecoli_core_cobrak_payload(
+                model,
+                per_rxn,
+                fec_rows,
+                e_pool_g_gdw=e_pool_g_gdw,
+                dg0_by_rxn=dg0_by_rxn,
+                dg0_data=dg0_data,
+            )
+            mets = {
+                mid: Metabolite(
+                    name=mdata["name"],
+                    log_min_conc=mdata["log_min_conc"],
+                    log_max_conc=mdata["log_max_conc"],
+                )
+                for mid, mdata in payload["metabolites"].items()
+            }
+            enzymes = {
+                eid: Enzyme(molecular_weight=edata["molecular_weight"], name=edata["name"])
+                for eid, edata in payload["enzymes"].items()
+            }
             reactions: dict[str, Reaction] = {}
-            km_by_rxn: dict[str, dict[str, float]] = {}
-            for row in fec_rows:
-                km_by_rxn.setdefault(row["reaction_id"], {})[row["substrate_id"]] = float(row["km_mM"]) * 1e-3  # M
-            for r in model.reactions:
-                stoich = {m.id: float(c) for m, c in r.metabolites.items()}
-                lb, ub = float(r.lower_bound), float(r.upper_bound)
-                erd_fwd = None
-                erd_rev = None
-                if r.id in per_rxn:
-                    eid = f"E_{r.id}"
-                    enzymes[eid] = Enzyme(molecular_weight=per_rxn[r.id]["mw_kda"])
-                    raw_kms = km_by_rxn.get(r.id, {})
-                    fwd_subs = {mid for mid, coeff in stoich.items() if coeff < 0.0}
-                    rev_subs = {mid for mid, coeff in stoich.items() if coeff > 0.0}
-                    # Map Km entries strictly to actual substrates in each direction (do not pass
-                    # forward substrate Kms to the reversed reaction).
-                    erd_fwd = EnzymeReactionData(
-                        identifiers=[eid],
-                        k_cat=per_rxn[r.id]["kcat_h1"],
-                        k_ms={mid: km for mid, km in raw_kms.items() if mid in fwd_subs},
+            for rid, rdata in payload["reactions"].items():
+                erd_raw = rdata["enzyme_reaction_data"]
+                erd_obj = (
+                    EnzymeReactionData(
+                        identifiers=erd_raw["identifiers"],
+                        k_cat=erd_raw["k_cat"],
+                        k_ms=erd_raw["k_ms"],
                     )
-                    erd_rev = EnzymeReactionData(
-                        identifiers=[eid],
-                        k_cat=per_rxn[r.id]["kcat_h1"],
-                        k_ms={mid: km for mid, km in raw_kms.items() if mid in rev_subs},
-                    )
-                dg0 = float(dg0_by_rxn[r.id]) if (dg0_by_rxn and r.id in dg0_by_rxn) else None
-                if ub > 0.0 or lb >= 0.0:
-                    reactions[r.id] = Reaction(
-                        stoichiometries=stoich,
-                        min_flux=max(0.0, lb),
-                        max_flux=max(0.0, ub),
-                        dG0=dg0,
-                        enzyme_reaction_data=erd_fwd,
-                    )
-                if lb < 0.0:
-                    reactions[f"{r.id}_rev"] = Reaction(
-                        stoichiometries={mid: -val for mid, val in stoich.items()},
-                        min_flux=max(0.0, -ub),
-                        max_flux=max(0.0, -lb),
-                        dG0=(-dg0 if dg0 is not None else None),
-                        enzyme_reaction_data=erd_rev,
-                    )
+                    if erd_raw is not None
+                    else None
+                )
+                reactions[rid] = Reaction(
+                    stoichiometries=rdata["stoichiometries"],
+                    min_flux=rdata["min_flux"],
+                    max_flux=rdata["max_flux"],
+                    dG0=rdata["dG0"],
+                    dG0_uncertainty=rdata["dG0_uncertainty"],
+                    enzyme_reaction_data=erd_obj,
+                )
             ck_model = Model(
                 metabolites=mets,
                 reactions=reactions,
                 enzymes=enzymes,
-                max_prot_pool=float(e_pool_g_gdw),
+                max_prot_pool=payload["max_prot_pool"],
+                R=payload["R"],
+                T=payload["T"],
+                kinetic_ignored_metabolites=payload["kinetic_ignored_metabolites"],
+                fwd_suffix=payload["fwd_suffix"],
+                rev_suffix=payload["rev_suffix"],
+                max_conc_sum=payload["max_conc_sum"],
+                conc_sum_ignore_prefixes=payload["conc_sum_ignore_prefixes"],
+                conc_sum_include_suffixes=payload["conc_sum_include_suffixes"],
             )
+            va_dict = variability_dict if variability_dict is not None else load_ecoli_core_variability_dict()
             native_res = _run_native_cobrak_lp_and_nlp(
                 ck_model,
-                objective_id="Biomass_Ecoli_core",
-                ackr_fw="ACKr",
-                ackr_bw="ACKr_rev",
+                objective_id="Biomass_Ecoli_core_fw",
+                ackr_fw="ACKr_fw",
+                ackr_bw="ACKr_bw",
                 e_pool_g_gdw=e_pool_g_gdw,
+                variability_dict=va_dict,
                 errors_out=fallback_reasons,
             )
             if native_res is not None:
@@ -469,6 +657,7 @@ def run_three_generation_point(
     t_end: float = 3.0,
     T_horizon: float = 0.5,
     kinetics_csv: Path | None = None,
+    ode_space: str = "linear",
 ) -> dict[str, Any]:
     """Compare Gen 1 (COBRApy pFBA) vs Gen 2 (COBRA-k ecLP/NLP) vs Gen 3 (FEC-MPC + CatPred)."""
     per_rxn, fec_rows = _load_ecoli_enzyme_params(kinetics_csv)
@@ -494,7 +683,8 @@ def run_three_generation_point(
         q_diag[mi["nadh_c"]] = 0.3
     fec_out = simulate_fec(
         sys_obj, Q=q_diag, R=np.full(sys_obj.nu, float(R_scale)),
-        t_init=t_init, t_end=t_end, dt=dt, T_horizon=T_horizon, t_disturb=0.0, key_state_idx=mi["atp_c"],
+        t_init=t_init, t_end=t_end, dt=dt, T_horizon=T_horizon, t_disturb=0.0,
+        key_state_idx=mi["atp_c"], ode_space=ode_space,
     )
     fm = fec_out["metrics"]
     return {
@@ -686,6 +876,72 @@ def _solve_ich360_cobrak_native_or_fallback(
     }
 
 
+ICH360_STEADY_COLUMNS: tuple[str, ...] = (
+    "e_pool_g_gdw",
+    "pfba_post_status",
+    "pfba_biomass",
+    "pfba_ackr",
+    "pfba_ex_ac",
+    "cobrak_backend",
+    "cobrak_status",
+    "cobrak_lp_biomass",
+    "cobrak_nlp_biomass",
+    "cobrak_nlp_status",
+    "cobrak_biomass",
+    "cobrak_ackr",
+    "cobrak_e_pool_frac",
+)
+
+
+def ich360_steady_key(o2_cap: float, atpm_shock_frac: float) -> tuple[float, float]:
+    """Canonical rounded (o2_cap, atpm_shock_frac) lookup key for iCH360 steady states."""
+    return (round(float(o2_cap), 6), round(float(atpm_shock_frac), 6))
+
+
+def load_ich360_steady_lookup(csv_path: Path | str) -> dict[tuple[float, float], dict[str, Any]]:
+    """Load verified iCH360 steady-state columns keyed by (o2_cap, atpm_shock_frac)."""
+    df = pd.read_csv(Path(csv_path))
+    missing = [c for c in ("o2_cap", "atpm_shock_frac", *ICH360_STEADY_COLUMNS) if c not in df.columns]
+    if missing:
+        raise ValueError(f"iCH360 steady lookup CSV missing columns: {missing}")
+    lookup: dict[tuple[float, float], dict[str, Any]] = {}
+    has_fb = "cobrak_fallback_reason" in df.columns
+    for _, row in df.iterrows():
+        key = ich360_steady_key(row["o2_cap"], row["atpm_shock_frac"])
+        rec: dict[str, Any] = {
+            "o2_cap": float(row["o2_cap"]),
+            "atpm_shock_frac": float(row["atpm_shock_frac"]),
+            "e_pool_g_gdw": float(row["e_pool_g_gdw"]),
+            "pfba_post_status": str(row["pfba_post_status"]),
+            "pfba_biomass": float(row["pfba_biomass"]),
+            "pfba_ackr": float(row["pfba_ackr"]),
+            "pfba_ex_ac": float(row["pfba_ex_ac"]),
+            "cobrak_backend": str(row["cobrak_backend"]),
+            "cobrak_status": str(row["cobrak_status"]),
+            "cobrak_lp_biomass": float(row["cobrak_lp_biomass"]),
+            "cobrak_nlp_biomass": float(row["cobrak_nlp_biomass"]),
+            "cobrak_nlp_status": str(row["cobrak_nlp_status"]),
+            "cobrak_fallback_reason": (
+                "" if (not has_fb or pd.isna(row["cobrak_fallback_reason"])) else str(row["cobrak_fallback_reason"])
+            ),
+            "cobrak_biomass": float(row["cobrak_biomass"]),
+            "cobrak_ackr": float(row["cobrak_ackr"]),
+            "cobrak_e_pool_frac": float(row["cobrak_e_pool_frac"]),
+        }
+        if key in lookup:
+            prev = lookup[key]
+            for col in ICH360_STEADY_COLUMNS:
+                v1, v2 = prev[col], rec[col]
+                if isinstance(v1, float) and isinstance(v2, float):
+                    if not ((np.isnan(v1) and np.isnan(v2)) or abs(v1 - v2) <= 1e-12):
+                        raise ValueError(f"Inconsistent iCH360 steady column '{col}' for key {key}: {v1} vs {v2}")
+                elif v1 != v2:
+                    raise ValueError(f"Inconsistent iCH360 steady column '{col}' for key {key}: {v1} vs {v2}")
+        else:
+            lookup[key] = rec
+    return lookup
+
+
 def run_ich360_three_generation_point(
     o2_cap: float,
     atpm_shock_frac: float,
@@ -695,6 +951,8 @@ def run_ich360_three_generation_point(
     t_init: float = -0.2,
     t_end: float = 1.8,
     T_horizon: float = 0.35,
+    ode_space: str = "linear",
+    reuse_steady_row: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compare Gen 1 (COBRApy pFBA) vs Gen 2 (iCH360 COBRA-k LP/NLP) vs Gen 3 (FEC-MPC) on iCH360."""
     from cobra.flux_analysis import pfba
@@ -703,7 +961,7 @@ def run_ich360_three_generation_point(
     bundle = _load_ich360_bundle()
     e_pool = float(bundle["max_prot_pool"])
 
-    # Gen 1: COBRApy pFBA on iCH360 (pre- and post-shock)
+    # Pre-shock pFBA is required to anchor the FEC-MPC steady state v_pre
     m_pre = bundle["base_model"].copy()
     m_pre.reactions.EX_o2_e.lower_bound = -abs(float(o2_cap))
     m_pre.reactions.EX_glc__D_e.lower_bound = -glc_cap
@@ -713,16 +971,66 @@ def run_ich360_three_generation_point(
         raise RuntimeError(f"iCH360 pre-shock pFBA failed (o2_cap={o2_cap}): {sol_pre.status}")
     v_pre = {r.id: float(sol_pre.fluxes[r.id]) for r in m_pre.reactions}
 
-    atpm_post = atpm_base * (1.0 + float(atpm_shock_frac))
-    m_post = m_pre.copy()
-    m_post.reactions.ATPM.lower_bound = atpm_post
-    sol_post = pfba(m_post)
-    pfba_ok = sol_post.status == "optimal"
+    if reuse_steady_row is not None:
+        if "o2_cap" in reuse_steady_row and abs(float(reuse_steady_row["o2_cap"]) - float(o2_cap)) > 1e-6:
+            raise ValueError(
+                f"reuse_steady_row o2_cap mismatch: expected {o2_cap}, got {reuse_steady_row['o2_cap']}"
+            )
+        if (
+            "atpm_shock_frac" in reuse_steady_row
+            and abs(float(reuse_steady_row["atpm_shock_frac"]) - float(atpm_shock_frac)) > 1e-6
+        ):
+            raise ValueError(
+                f"reuse_steady_row atpm_shock_frac mismatch: expected {atpm_shock_frac}, "
+                f"got {reuse_steady_row['atpm_shock_frac']}"
+            )
+        missing_ss = [c for c in ICH360_STEADY_COLUMNS if c not in reuse_steady_row]
+        if missing_ss:
+            raise ValueError(f"reuse_steady_row missing required steady-state columns: {missing_ss}")
+        fb_raw = reuse_steady_row.get("cobrak_fallback_reason", "")
+        steady_fields: dict[str, Any] = {
+            "e_pool_g_gdw": float(reuse_steady_row["e_pool_g_gdw"]),
+            "pfba_post_status": str(reuse_steady_row["pfba_post_status"]),
+            "pfba_biomass": float(reuse_steady_row["pfba_biomass"]),
+            "pfba_ackr": float(reuse_steady_row["pfba_ackr"]),
+            "pfba_ex_ac": float(reuse_steady_row["pfba_ex_ac"]),
+            "cobrak_backend": str(reuse_steady_row["cobrak_backend"]),
+            "cobrak_status": str(reuse_steady_row["cobrak_status"]),
+            "cobrak_lp_biomass": float(reuse_steady_row["cobrak_lp_biomass"]),
+            "cobrak_nlp_biomass": float(reuse_steady_row["cobrak_nlp_biomass"]),
+            "cobrak_nlp_status": str(reuse_steady_row["cobrak_nlp_status"]),
+            "cobrak_fallback_reason": "" if (fb_raw is None or (isinstance(fb_raw, float) and np.isnan(fb_raw))) else str(fb_raw),
+            "cobrak_biomass": float(reuse_steady_row["cobrak_biomass"]),
+            "cobrak_ackr": float(reuse_steady_row["cobrak_ackr"]),
+            "cobrak_e_pool_frac": float(reuse_steady_row["cobrak_e_pool_frac"]),
+        }
+    else:
+        atpm_post = atpm_base * (1.0 + float(atpm_shock_frac))
+        m_post = m_pre.copy()
+        m_post.reactions.ATPM.lower_bound = atpm_post
+        sol_post = pfba(m_post)
+        pfba_ok = sol_post.status == "optimal"
 
-    # Gen 2a/2b: COBRA-k LP and nonlinear NLP+Thermo (or SciPy ecLP/ecMM proxy on Windows)
-    ck_res = _solve_ich360_cobrak_native_or_fallback(
-        m_post, bundle, o2_cap=o2_cap, atpm_post=atpm_post, glc_cap=glc_cap
-    )
+        # Gen 2a/2b: COBRA-k LP and nonlinear NLP+Thermo (or SciPy ecLP/ecMM proxy on Windows)
+        ck_res = _solve_ich360_cobrak_native_or_fallback(
+            m_post, bundle, o2_cap=o2_cap, atpm_post=atpm_post, glc_cap=glc_cap
+        )
+        steady_fields = {
+            "e_pool_g_gdw": e_pool,
+            "pfba_post_status": str(sol_post.status),
+            "pfba_biomass": float(sol_post.fluxes["Biomass"]) if pfba_ok else float("nan"),
+            "pfba_ackr": abs(float(sol_post.fluxes["ACKr"])) if pfba_ok else float("nan"),
+            "pfba_ex_ac": float(sol_post.fluxes["EX_ac_e"]) if pfba_ok else float("nan"),
+            "cobrak_backend": str(ck_res["backend"]),
+            "cobrak_status": str(ck_res["status"]),
+            "cobrak_lp_biomass": float(ck_res.get("lp_biomass", float("nan"))),
+            "cobrak_nlp_biomass": float(ck_res.get("nlp_biomass", float("nan"))),
+            "cobrak_nlp_status": str(ck_res.get("nlp_status", "unknown")),
+            "cobrak_fallback_reason": str(ck_res.get("fallback_reason", "")),
+            "cobrak_biomass": float(ck_res["biomass"]),
+            "cobrak_ackr": float(ck_res["ackr"]),
+            "cobrak_e_pool_frac": float(ck_res.get("e_pool_frac", float("nan"))),
+        }
 
     # Gen 3: Dynamic FEC-MPC (implicit_euler) built from iCH360 via from_cobra
     active_ex = [
@@ -791,6 +1099,7 @@ def run_ich360_three_generation_point(
         t_disturb=0.0,
         key_state_idx=mi["atp_c"],
         discretization="implicit_euler",
+        ode_space=ode_space,
     )
     fm = fec_out["metrics"]
     return {
@@ -798,20 +1107,7 @@ def run_ich360_three_generation_point(
         "o2_cap": float(o2_cap),
         "atpm_shock_frac": float(atpm_shock_frac),
         "R_scale": float(R_scale),
-        "e_pool_g_gdw": e_pool,
-        "pfba_post_status": str(sol_post.status),
-        "pfba_biomass": float(sol_post.fluxes["Biomass"]) if pfba_ok else float("nan"),
-        "pfba_ackr": abs(float(sol_post.fluxes["ACKr"])) if pfba_ok else float("nan"),
-        "pfba_ex_ac": float(sol_post.fluxes["EX_ac_e"]) if pfba_ok else float("nan"),
-        "cobrak_backend": str(ck_res["backend"]),
-        "cobrak_status": str(ck_res["status"]),
-        "cobrak_lp_biomass": float(ck_res.get("lp_biomass", float("nan"))),
-        "cobrak_nlp_biomass": float(ck_res.get("nlp_biomass", float("nan"))),
-        "cobrak_nlp_status": str(ck_res.get("nlp_status", "unknown")),
-        "cobrak_fallback_reason": str(ck_res.get("fallback_reason", "")),
-        "cobrak_biomass": float(ck_res["biomass"]),
-        "cobrak_ackr": float(ck_res["ackr"]),
-        "cobrak_e_pool_frac": float(ck_res.get("e_pool_frac", float("nan"))),
+        **steady_fields,
         "fec_nx": int(sys_obj.nx),
         "fec_nv": int(sys_obj.nv),
         "fec_ss_residual": float(sys_obj.metadata["steady_state_residual"]),
@@ -825,27 +1121,41 @@ def run_ich360_three_generation_point(
     }
 
 
-def build_ich360_three_generation_jobs(mode: str = "smoke") -> list[dict[str, Any]]:
+def build_ich360_three_generation_jobs(
+    mode: str = "smoke",
+    *,
+    ode_space: str = "linear",
+    reuse_steady_lookup: dict[tuple[float, float], dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Build parameter grid jobs for the iCH360 three-generation benchmark."""
     smoke = mode == "smoke"
     o2s = [4.0, 12.0, 22.0] if smoke else [4.0, 8.0, 12.0, 16.0, 20.0, 22.0]
     shs = [0.4, 0.8] if smoke else np.linspace(0.2, 1.4, 7).tolist()
     rs = [11.6] if smoke else [2.0, 11.6, 50.0]
     dt, t0, t1, th = (0.05, -0.2, 1.0, 0.35) if smoke else (0.05, -0.2, 1.8, 0.35)
-    return [
-        {
-            "o2_cap": float(o),
-            "atpm_shock_frac": float(s),
-            "R_scale": float(r),
-            "dt": dt,
-            "t_init": t0,
-            "t_end": t1,
-            "T_horizon": th,
-        }
-        for o in o2s
-        for s in shs
-        for r in rs
-    ]
+    jobs: list[dict[str, Any]] = []
+    for o in o2s:
+        for s in shs:
+            ss_row = (
+                reuse_steady_lookup[ich360_steady_key(o, s)]
+                if reuse_steady_lookup is not None
+                else None
+            )
+            for r in rs:
+                job: dict[str, Any] = {
+                    "o2_cap": float(o),
+                    "atpm_shock_frac": float(s),
+                    "R_scale": float(r),
+                    "dt": dt,
+                    "t_init": t0,
+                    "t_end": t1,
+                    "T_horizon": th,
+                    "ode_space": ode_space,
+                }
+                if ss_row is not None:
+                    job["reuse_steady_row"] = ss_row
+                jobs.append(job)
+    return jobs
 
 
 def run_ich360_three_generation_job(job: dict[str, Any]) -> dict[str, Any]:
@@ -858,4 +1168,6 @@ def run_ich360_three_generation_job(job: dict[str, Any]) -> dict[str, Any]:
         t_init=job["t_init"],
         t_end=job["t_end"],
         T_horizon=job["T_horizon"],
+        ode_space=str(job.get("ode_space", "linear")),
+        reuse_steady_row=job.get("reuse_steady_row"),
     )

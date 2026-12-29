@@ -1,0 +1,3984 @@
+{
+  "config": {
+    "n_boot": 10000,
+    "seed": 42,
+    "alpha": 0.05
+  },
+  "inventory": {
+    "csv_row_counts": {
+      "phase3_aux_ultra.csv": 20000,
+      "phase3_catpred_closedloop.csv": 6000,
+      "phase3_cobrak_ich360.csv": 126,
+      "phase3_cobrak_threeway.csv": 486,
+      "phase3_cross_species.csv": 5600,
+      "phase3_cross_species_dual.csv": 2240,
+      "phase3_ecoli_4d_cube.csv": 18000,
+      "phase3_fiveway_closedloop.csv": 1175,
+      "phase3_scalability.csv": 20
+    },
+    "unique_phase3_sweep_rows": 53627,
+    "scalability_rows": 20,
+    "track2_fiveway_rows": 350,
+    "total_unique_benchmark_runs": 53977,
+    "cobrak_threeway_overlap_rows": 486,
+    "overlap_note": "phase3_cobrak_threeway.csv (486 rows) appears in both phase3_summary.json and phase3_stage2_summary.json; summing those two JSON totals double-counts 486 rows."
+  },
+  "fiveway_kinetics": {
+    "reference_source": "ich360_exp_ref",
+    "strata": {
+      "pooled": {
+        "all_rows": {
+          "summaries": {
+            "ich360_exp_ref": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.2711041118609408,
+                "ci_low": 0.0311727146334279,
+                "ci_high": 0.5713785571909491,
+                "se": 0.13489928210110724
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.2791468557008213,
+                "ci_low": 0.2113742114237115,
+                "ci_high": 0.2791468557008214,
+                "se": 0.02447514857783212
+              }
+            },
+            "ich360_exp_all": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.2709828947811446,
+                "ci_low": 0.0321753430345212,
+                "ci_high": 0.5706380315407932,
+                "se": 0.1344053287660843
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.279153212224982,
+                "ci_low": 0.2218593810453242,
+                "ci_high": 0.279153212224982,
+                "se": 0.020691568991217563
+              }
+            },
+            "catpred_mean": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.266906673497098,
+                "ci_low": 0.0336965599859052,
+                "ci_high": 0.5625041998917001,
+                "se": 0.13182912623671475
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.2776340498899527,
+                "ci_low": 0.2322966309055589,
+                "ci_high": 0.2776340498899531,
+                "se": 0.016375443639769872
+              }
+            },
+            "catpred_uq": {
+              "n_total": 1050,
+              "n_used": 1050,
+              "convergence": {
+                "k": 1050,
+                "n": 1050,
+                "rate": 1.0,
+                "ci_low": 0.9963548038573156,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 1050,
+                "estimate": 0.3463538743164717,
+                "ci_low": 0.3125347555915193,
+                "ci_high": 0.37687858690276826,
+                "se": 0.018527299717991396
+              },
+              "atp_undershoot": {
+                "n": 1050,
+                "estimate": 0.2761875463846847,
+                "ci_low": 0.2750111737450285,
+                "ci_high": 0.27651173498626147,
+                "se": 0.0003761261982991656
+              }
+            },
+            "gotenzymes2": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.1677925217339993,
+                "ci_low": 0.024911851800436,
+                "ci_high": 0.4256508771146303,
+                "se": 0.09837472165701959
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.238187129270763,
+                "ci_low": 0.1410199556901749,
+                "ci_high": 0.2381871292707633,
+                "se": 0.03508807699133219
+              }
+            },
+            "ideal_ha1": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.207579401575674,
+                "ci_low": 0.0244042448632754,
+                "ci_high": 0.4611656443001655,
+                "se": 0.108193143597816
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.2407390682407901,
+                "ci_low": 0.1363123449653356,
+                "ci_high": 0.2407390682407902,
+                "se": 0.037707333322937193
+              }
+            }
+          },
+          "comparisons_vs_ref": [
+            {
+              "source": "ich360_exp_all",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 152.0,
+                "p_value": 0.7914759516716003,
+                "median_diff": -0.00012121707979617646,
+                "rank_biserial": -0.06461538461538462,
+                "cliffs_delta": -0.0016,
+                "q_value_bh": 0.7914759516716003,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.9995528762770727,
+                "ci_low": 0.9981677285218126,
+                "ci_high": 1.0321636537877306,
+                "pct_change": -0.04471237229273228,
+                "pct_ci_low": -0.18322714781874305,
+                "pct_ci_high": 3.216365378773056
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 65.0,
+                "p_value": 0.008653597970938627,
+                "median_diff": 6.356524160699983e-06,
+                "rank_biserial": 0.6,
+                "cliffs_delta": 0.312,
+                "q_value_bh": 0.014422663284897712,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 1.0000227712547387,
+                "ci_low": 1.0000227712547387,
+                "ci_high": 1.0496047722708925,
+                "pct_change": 0.0022771254738707114,
+                "pct_ci_low": 0.0022771254738707114,
+                "pct_ci_high": 4.960477227089255
+              }
+            },
+            {
+              "source": "catpred_mean",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 55.0,
+                "p_value": 0.0027848482131958008,
+                "median_diff": -0.004197438363842787,
+                "rank_biserial": -0.6615384615384615,
+                "cliffs_delta": -0.008,
+                "q_value_bh": 0.004641413688659668,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.9845172456624494,
+                "ci_low": 0.9813942742187867,
+                "ci_high": 1.0809632841462855,
+                "pct_change": -1.5482754337550642,
+                "pct_ci_low": -1.8605725781213334,
+                "pct_ci_high": 8.096328414628552
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 120.0,
+                "p_value": 0.25270552879313424,
+                "median_diff": -0.0015128058108683229,
+                "rank_biserial": 0.26153846153846155,
+                "cliffs_delta": -0.008,
+                "q_value_bh": 0.3158819109914178,
+                "significant_fdr05": false
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.9945806095251527,
+                "ci_low": 0.9945806095251525,
+                "ci_high": 1.0989828387338498,
+                "pct_change": -0.5419390474847297,
+                "pct_ci_low": -0.5419390474847519,
+                "pct_ci_high": 9.898283873384983
+              }
+            },
+            {
+              "source": "catpred_uq",
+              "vs": "ich360_exp_ref",
+              "test_type": "mann_whitney_u",
+              "control_effort_test": {
+                "n_x": 1050,
+                "n_y": 25,
+                "u_statistic": 14491.0,
+                "p_value": 0.3734421932797133,
+                "cliffs_delta": 0.10407619047619047,
+                "magnitude": "negligible",
+                "q_value_bh": 0.46680274159964164,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 1050,
+                "n_b": 25,
+                "ratio": 1.277567765162224,
+                "ci_low": 0.626229099338675,
+                "ci_high": 10.757337053556336,
+                "pct_change": 27.75677651622239,
+                "pct_ci_low": -37.3770900661325,
+                "pct_ci_high": 975.7337053556336
+              },
+              "atp_undershoot_test": {
+                "n_x": 1050,
+                "n_y": 25,
+                "u_statistic": 14089.0,
+                "p_value": 0.5299909601645401,
+                "cliffs_delta": 0.07344761904761905,
+                "magnitude": "negligible",
+                "q_value_bh": 0.5299909601645401,
+                "significant_fdr05": false
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 1050,
+                "n_b": 25,
+                "ratio": 0.9893987367018444,
+                "ci_low": 0.9851845655025927,
+                "ci_high": 1.3078066371492223,
+                "pct_change": -1.0601263298155583,
+                "pct_ci_low": -1.4815434497407298,
+                "pct_ci_high": 30.78066371492223
+              }
+            },
+            {
+              "source": "gotenzymes2",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 5.960464477539063e-08,
+                "median_diff": -0.08720668697480327,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.1232,
+                "q_value_bh": 1.4901161193847656e-07,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.6189228211339938,
+                "ci_low": 0.5469986867848958,
+                "ci_high": 0.9225499720579139,
+                "pct_change": -38.107717886600625,
+                "pct_ci_low": -45.30013132151042,
+                "pct_ci_high": -7.745002794208611
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 1.2168262804861416e-05,
+                "median_diff": -0.041941661977465905,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.4144,
+                "q_value_bh": 3.05036363998581e-05,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.853268179119462,
+                "ci_low": 0.6671578086103063,
+                "ci_high": 0.853268179119463,
+                "pct_change": -14.673182088053805,
+                "pct_ci_low": -33.28421913896938,
+                "pct_ci_high": -14.673182088053704
+              }
+            },
+            {
+              "source": "ideal_ha1",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 5.960464477539063e-08,
+                "median_diff": -0.059896039723510375,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.1008,
+                "q_value_bh": 1.4901161193847656e-07,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.7656814946508412,
+                "ci_low": 0.7092909337356522,
+                "ci_high": 0.8592203222198895,
+                "pct_change": -23.431850534915878,
+                "pct_ci_low": -29.070906626434777,
+                "pct_ci_high": -14.077967778011047
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 1.220145455994324e-05,
+                "median_diff": -0.04478639823762964,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.4464,
+                "q_value_bh": 3.05036363998581e-05,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.8624101017953246,
+                "ci_low": 0.6448863560374926,
+                "ci_high": 0.8624101017953256,
+                "pct_change": -13.758989820467537,
+                "pct_ci_low": -35.51136439625074,
+                "pct_ci_high": -13.758989820467438
+              }
+            }
+          ]
+        },
+        "converged_only": {
+          "summaries": {
+            "ich360_exp_ref": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.2711041118609408,
+                "ci_low": 0.0311727146334279,
+                "ci_high": 0.5713785571909491,
+                "se": 0.13489928210110724
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.2791468557008213,
+                "ci_low": 0.2113742114237115,
+                "ci_high": 0.2791468557008214,
+                "se": 0.02447514857783212
+              }
+            },
+            "ich360_exp_all": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.2709828947811446,
+                "ci_low": 0.0321753430345212,
+                "ci_high": 0.5706380315407932,
+                "se": 0.1344053287660843
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.279153212224982,
+                "ci_low": 0.2218593810453242,
+                "ci_high": 0.279153212224982,
+                "se": 0.020691568991217563
+              }
+            },
+            "catpred_mean": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.266906673497098,
+                "ci_low": 0.0336965599859052,
+                "ci_high": 0.5625041998917001,
+                "se": 0.13182912623671475
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.2776340498899527,
+                "ci_low": 0.2322966309055589,
+                "ci_high": 0.2776340498899531,
+                "se": 0.016375443639769872
+              }
+            },
+            "catpred_uq": {
+              "n_total": 1050,
+              "n_used": 1050,
+              "convergence": {
+                "k": 1050,
+                "n": 1050,
+                "rate": 1.0,
+                "ci_low": 0.9963548038573156,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 1050,
+                "estimate": 0.3463538743164717,
+                "ci_low": 0.3125347555915193,
+                "ci_high": 0.37687858690276826,
+                "se": 0.018527299717991396
+              },
+              "atp_undershoot": {
+                "n": 1050,
+                "estimate": 0.2761875463846847,
+                "ci_low": 0.2750111737450285,
+                "ci_high": 0.27651173498626147,
+                "se": 0.0003761261982991656
+              }
+            },
+            "gotenzymes2": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.1677925217339993,
+                "ci_low": 0.024911851800436,
+                "ci_high": 0.4256508771146303,
+                "se": 0.09837472165701959
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.238187129270763,
+                "ci_low": 0.1410199556901749,
+                "ci_high": 0.2381871292707633,
+                "se": 0.03508807699133219
+              }
+            },
+            "ideal_ha1": {
+              "n_total": 25,
+              "n_used": 25,
+              "convergence": {
+                "k": 25,
+                "n": 25,
+                "rate": 1.0,
+                "ci_low": 0.8668077490609515,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 25,
+                "estimate": 0.207579401575674,
+                "ci_low": 0.0244042448632754,
+                "ci_high": 0.4611656443001655,
+                "se": 0.108193143597816
+              },
+              "atp_undershoot": {
+                "n": 25,
+                "estimate": 0.2407390682407901,
+                "ci_low": 0.1363123449653356,
+                "ci_high": 0.2407390682407902,
+                "se": 0.037707333322937193
+              }
+            }
+          },
+          "comparisons_vs_ref": [
+            {
+              "source": "ich360_exp_all",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 152.0,
+                "p_value": 0.7914759516716003,
+                "median_diff": -0.00012121707979617646,
+                "rank_biserial": -0.06461538461538462,
+                "cliffs_delta": -0.0016,
+                "q_value_bh": 0.7914759516716003,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.9995528762770727,
+                "ci_low": 0.9981677285218126,
+                "ci_high": 1.0321636537877306,
+                "pct_change": -0.04471237229273228,
+                "pct_ci_low": -0.18322714781874305,
+                "pct_ci_high": 3.216365378773056
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 65.0,
+                "p_value": 0.008653597970938627,
+                "median_diff": 6.356524160699983e-06,
+                "rank_biserial": 0.6,
+                "cliffs_delta": 0.312,
+                "q_value_bh": 0.014422663284897712,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 1.0000227712547387,
+                "ci_low": 1.0000227712547387,
+                "ci_high": 1.0496047722708925,
+                "pct_change": 0.0022771254738707114,
+                "pct_ci_low": 0.0022771254738707114,
+                "pct_ci_high": 4.960477227089255
+              }
+            },
+            {
+              "source": "catpred_mean",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 55.0,
+                "p_value": 0.0027848482131958008,
+                "median_diff": -0.004197438363842787,
+                "rank_biserial": -0.6615384615384615,
+                "cliffs_delta": -0.008,
+                "q_value_bh": 0.004641413688659668,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.9845172456624494,
+                "ci_low": 0.9813942742187867,
+                "ci_high": 1.0809632841462855,
+                "pct_change": -1.5482754337550642,
+                "pct_ci_low": -1.8605725781213334,
+                "pct_ci_high": 8.096328414628552
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 120.0,
+                "p_value": 0.25270552879313424,
+                "median_diff": -0.0015128058108683229,
+                "rank_biserial": 0.26153846153846155,
+                "cliffs_delta": -0.008,
+                "q_value_bh": 0.3158819109914178,
+                "significant_fdr05": false
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.9945806095251527,
+                "ci_low": 0.9945806095251525,
+                "ci_high": 1.0989828387338498,
+                "pct_change": -0.5419390474847297,
+                "pct_ci_low": -0.5419390474847519,
+                "pct_ci_high": 9.898283873384983
+              }
+            },
+            {
+              "source": "catpred_uq",
+              "vs": "ich360_exp_ref",
+              "test_type": "mann_whitney_u",
+              "control_effort_test": {
+                "n_x": 1050,
+                "n_y": 25,
+                "u_statistic": 14491.0,
+                "p_value": 0.3734421932797133,
+                "cliffs_delta": 0.10407619047619047,
+                "magnitude": "negligible",
+                "q_value_bh": 0.46680274159964164,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 1050,
+                "n_b": 25,
+                "ratio": 1.277567765162224,
+                "ci_low": 0.626229099338675,
+                "ci_high": 10.757337053556336,
+                "pct_change": 27.75677651622239,
+                "pct_ci_low": -37.3770900661325,
+                "pct_ci_high": 975.7337053556336
+              },
+              "atp_undershoot_test": {
+                "n_x": 1050,
+                "n_y": 25,
+                "u_statistic": 14089.0,
+                "p_value": 0.5299909601645401,
+                "cliffs_delta": 0.07344761904761905,
+                "magnitude": "negligible",
+                "q_value_bh": 0.5299909601645401,
+                "significant_fdr05": false
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 1050,
+                "n_b": 25,
+                "ratio": 0.9893987367018444,
+                "ci_low": 0.9851845655025927,
+                "ci_high": 1.3078066371492223,
+                "pct_change": -1.0601263298155583,
+                "pct_ci_low": -1.4815434497407298,
+                "pct_ci_high": 30.78066371492223
+              }
+            },
+            {
+              "source": "gotenzymes2",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 5.960464477539063e-08,
+                "median_diff": -0.08720668697480327,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.1232,
+                "q_value_bh": 1.4901161193847656e-07,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.6189228211339938,
+                "ci_low": 0.5469986867848958,
+                "ci_high": 0.9225499720579139,
+                "pct_change": -38.107717886600625,
+                "pct_ci_low": -45.30013132151042,
+                "pct_ci_high": -7.745002794208611
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 1.2168262804861416e-05,
+                "median_diff": -0.041941661977465905,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.4144,
+                "q_value_bh": 3.05036363998581e-05,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.853268179119462,
+                "ci_low": 0.6671578086103063,
+                "ci_high": 0.853268179119463,
+                "pct_change": -14.673182088053805,
+                "pct_ci_low": -33.28421913896938,
+                "pct_ci_high": -14.673182088053704
+              }
+            },
+            {
+              "source": "ideal_ha1",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 5.960464477539063e-08,
+                "median_diff": -0.059896039723510375,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.1008,
+                "q_value_bh": 1.4901161193847656e-07,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.7656814946508412,
+                "ci_low": 0.7092909337356522,
+                "ci_high": 0.8592203222198895,
+                "pct_change": -23.431850534915878,
+                "pct_ci_low": -29.070906626434777,
+                "pct_ci_high": -14.077967778011047
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 25,
+                "n_nonzero": 25,
+                "statistic": 0.0,
+                "p_value": 1.220145455994324e-05,
+                "median_diff": -0.04478639823762964,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.4464,
+                "q_value_bh": 3.05036363998581e-05,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 25,
+                "n_b": 25,
+                "ratio": 0.8624101017953246,
+                "ci_low": 0.6448863560374926,
+                "ci_high": 0.8624101017953256,
+                "pct_change": -13.758989820467537,
+                "pct_ci_low": -35.51136439625074,
+                "pct_ci_high": -13.758989820467438
+              }
+            }
+          ]
+        }
+      },
+      "e_coli_core": {
+        "all_rows": {
+          "summaries": {
+            "ich360_exp_ref": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.5713785571909491,
+                "ci_low": 0.3631309823493662,
+                "ci_high": 0.9506017140294856,
+                "se": 0.15217512872469113
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2791468557008214,
+                "ci_low": 0.2791468557008213,
+                "ci_high": 0.3069101071624085,
+                "se": 0.005352265988758457
+              }
+            },
+            "ich360_exp_all": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.5706380315407932,
+                "ci_low": 0.3626663761506112,
+                "ci_high": 0.949921837705713,
+                "se": 0.15207002392142782
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.279153212224982,
+                "ci_low": 0.279153212224982,
+                "ci_high": 0.3060934356850274,
+                "se": 0.005180007052383076
+              }
+            },
+            "catpred_mean": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.5625041998917001,
+                "ci_low": 0.3565406028603965,
+                "ci_high": 0.9419469076038332,
+                "se": 0.15147399163004704
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2776340498899531,
+                "ci_low": 0.2776340498899527,
+                "ci_high": 0.3050595106227073,
+                "se": 0.00527798201640075
+              }
+            },
+            "catpred_uq": {
+              "n_total": 750,
+              "n_used": 750,
+              "convergence": {
+                "k": 750,
+                "n": 750,
+                "rate": 1.0,
+                "ci_low": 0.9949041555412677,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 750,
+                "estimate": 0.55443408812498,
+                "ci_low": 0.4927318177018905,
+                "ci_high": 0.5746838056414824,
+                "se": 0.02176525120320767
+              },
+              "atp_undershoot": {
+                "n": 750,
+                "estimate": 0.2786975687142641,
+                "ci_low": 0.27836959244006015,
+                "ci_high": 0.278814207073362,
+                "se": 0.00016746378985032584
+              }
+            },
+            "gotenzymes2": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.4256508771146303,
+                "ci_low": 0.2428109134594084,
+                "ci_high": 0.8343099332973293,
+                "se": 0.14835265789099333
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2381871292707633,
+                "ci_low": 0.238187129270763,
+                "ci_high": 0.2649684451849426,
+                "se": 0.0052395299506920335
+              }
+            },
+            "ideal_ha1": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.4611656443001655,
+                "ci_low": 0.2813489419549632,
+                "ci_high": 0.8585582033333528,
+                "se": 0.1450304481340456
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2407390682407902,
+                "ci_low": 0.2407390682407901,
+                "ci_high": 0.2621237089247789,
+                "se": 0.004119398654896127
+              }
+            }
+          },
+          "comparisons_vs_ref": [
+            {
+              "source": "ich360_exp_all",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 7.0,
+                "p_value": 0.00115966796875,
+                "median_diff": -0.000740525650155921,
+                "rank_biserial": -0.8833333333333333,
+                "cliffs_delta": -0.04888888888888889,
+                "q_value_bh": 0.0014495849609375,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.9987039666770197,
+                "ci_low": 0.9981677285218126,
+                "ci_high": 0.9992847937114582,
+                "pct_change": -0.1296033322980339,
+                "pct_ci_low": -0.18322714781874305,
+                "pct_ci_high": -0.07152062885418253
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 55.0,
+                "p_value": 0.7757639320704545,
+                "median_diff": 6.356524160644472e-06,
+                "rank_biserial": -0.08333333333333333,
+                "cliffs_delta": 0.4222222222222222,
+                "q_value_bh": 0.7757639320704545,
+                "significant_fdr05": false
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 1.0000227712547387,
+                "ci_low": 0.9973390531679396,
+                "ci_high": 1.0000227712547387,
+                "pct_change": 0.0022771254738707114,
+                "pct_ci_low": -0.2660946832060418,
+                "pct_ci_high": 0.0022771254738707114
+              }
+            },
+            {
+              "source": "catpred_mean",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 6.103515625e-05,
+                "median_diff": -0.007871537940095097,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.06666666666666667,
+                "q_value_bh": 0.00010172526041666667,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.984468515334426,
+                "ci_low": 0.9813942742187867,
+                "ci_high": 0.9908954441193192,
+                "pct_change": -1.553148466557397,
+                "pct_ci_low": -1.8605725781213334,
+                "pct_ci_high": -0.910455588068082
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 0.0006467491225764764,
+                "median_diff": -0.001512805810868656,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.4666666666666667,
+                "q_value_bh": 0.0010833737311967714,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.9945806095251539,
+                "ci_low": 0.9936094246642497,
+                "ci_high": 0.9945806095251539,
+                "pct_change": -0.5419390474846075,
+                "pct_ci_low": -0.639057533575027,
+                "pct_ci_high": -0.5419390474846075
+              }
+            },
+            {
+              "source": "catpred_uq",
+              "vs": "ich360_exp_ref",
+              "test_type": "mann_whitney_u",
+              "control_effort_test": {
+                "n_x": 750,
+                "n_y": 15,
+                "u_statistic": 5346.0,
+                "p_value": 0.7424250904718654,
+                "cliffs_delta": -0.0496,
+                "magnitude": "negligible",
+                "q_value_bh": 0.7424250904718654,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 750,
+                "n_b": 15,
+                "ratio": 0.9703445835467248,
+                "ci_low": 0.5913643090950584,
+                "ci_high": 1.5850917122248553,
+                "pct_change": -2.9655416453275185,
+                "pct_ci_low": -40.86356909049415,
+                "pct_ci_high": 58.509171222485534
+              },
+              "atp_undershoot_test": {
+                "n_x": 750,
+                "n_y": 15,
+                "u_statistic": 3689.0,
+                "p_value": 0.02237096752168938,
+                "cliffs_delta": -0.3441777777777778,
+                "magnitude": "medium",
+                "q_value_bh": 0.027963709402111726,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 750,
+                "n_b": 15,
+                "ratio": 0.998390499561855,
+                "ci_low": 0.9084530171071555,
+                "ci_high": 0.998808338261148,
+                "pct_change": -0.16095004381450062,
+                "pct_ci_low": -9.154698289284447,
+                "pct_ci_high": -0.11916617388519901
+              }
+            },
+            {
+              "source": "gotenzymes2",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 6.103515625e-05,
+                "median_diff": -0.11629178073215629,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.21777777777777776,
+                "q_value_bh": 0.00010172526041666667,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.7449542370075011,
+                "ci_low": 0.6455298647915473,
+                "ci_high": 0.8776650841084543,
+                "pct_change": -25.50457629924989,
+                "pct_ci_low": -35.447013520845275,
+                "pct_ci_high": -12.233491589154566
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 0.0006467491225764764,
+                "median_diff": -0.040959726430058324,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.7066666666666667,
+                "q_value_bh": 0.0010833737311967714,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.8532681791194628,
+                "ci_low": 0.8532681791194611,
+                "ci_high": 0.8633421936955907,
+                "pct_change": -14.673182088053716,
+                "pct_ci_low": -14.673182088053894,
+                "pct_ci_high": -13.665780630440928
+              }
+            },
+            {
+              "source": "ideal_ha1",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 6.103515625e-05,
+                "median_diff": -0.08178204039440301,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.15555555555555556,
+                "q_value_bh": 0.00010172526041666667,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.8071105198056084,
+                "ci_low": 0.7715560093647008,
+                "ci_high": 0.9031734223306084,
+                "pct_change": -19.288948019439157,
+                "pct_ci_low": -22.84439906352992,
+                "pct_ci_high": -9.682657766939162
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 0.0006500242387180628,
+                "median_diff": -0.0384077874600314,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.7955555555555556,
+                "q_value_bh": 0.0010833737311967714,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.8624101017953247,
+                "ci_low": 0.8540732377577586,
+                "ci_high": 0.8624101017953255,
+                "pct_change": -13.758989820467526,
+                "pct_ci_low": -14.592676224224144,
+                "pct_ci_high": -13.758989820467448
+              }
+            }
+          ]
+        },
+        "converged_only": {
+          "summaries": {
+            "ich360_exp_ref": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.5713785571909491,
+                "ci_low": 0.3631309823493662,
+                "ci_high": 0.9506017140294856,
+                "se": 0.15217512872469113
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2791468557008214,
+                "ci_low": 0.2791468557008213,
+                "ci_high": 0.3069101071624085,
+                "se": 0.005352265988758457
+              }
+            },
+            "ich360_exp_all": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.5706380315407932,
+                "ci_low": 0.3626663761506112,
+                "ci_high": 0.949921837705713,
+                "se": 0.15207002392142782
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.279153212224982,
+                "ci_low": 0.279153212224982,
+                "ci_high": 0.3060934356850274,
+                "se": 0.005180007052383076
+              }
+            },
+            "catpred_mean": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.5625041998917001,
+                "ci_low": 0.3565406028603965,
+                "ci_high": 0.9419469076038332,
+                "se": 0.15147399163004704
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2776340498899531,
+                "ci_low": 0.2776340498899527,
+                "ci_high": 0.3050595106227073,
+                "se": 0.00527798201640075
+              }
+            },
+            "catpred_uq": {
+              "n_total": 750,
+              "n_used": 750,
+              "convergence": {
+                "k": 750,
+                "n": 750,
+                "rate": 1.0,
+                "ci_low": 0.9949041555412677,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 750,
+                "estimate": 0.55443408812498,
+                "ci_low": 0.4927318177018905,
+                "ci_high": 0.5746838056414824,
+                "se": 0.02176525120320767
+              },
+              "atp_undershoot": {
+                "n": 750,
+                "estimate": 0.2786975687142641,
+                "ci_low": 0.27836959244006015,
+                "ci_high": 0.278814207073362,
+                "se": 0.00016746378985032584
+              }
+            },
+            "gotenzymes2": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.4256508771146303,
+                "ci_low": 0.2428109134594084,
+                "ci_high": 0.8343099332973293,
+                "se": 0.14835265789099333
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2381871292707633,
+                "ci_low": 0.238187129270763,
+                "ci_high": 0.2649684451849426,
+                "se": 0.0052395299506920335
+              }
+            },
+            "ideal_ha1": {
+              "n_total": 15,
+              "n_used": 15,
+              "convergence": {
+                "k": 15,
+                "n": 15,
+                "rate": 1.0,
+                "ci_low": 0.7961166989641515,
+                "ci_high": 1.0
+              },
+              "control_effort": {
+                "n": 15,
+                "estimate": 0.4611656443001655,
+                "ci_low": 0.2813489419549632,
+                "ci_high": 0.8585582033333528,
+                "se": 0.1450304481340456
+              },
+              "atp_undershoot": {
+                "n": 15,
+                "estimate": 0.2407390682407902,
+                "ci_low": 0.2407390682407901,
+                "ci_high": 0.2621237089247789,
+                "se": 0.004119398654896127
+              }
+            }
+          },
+          "comparisons_vs_ref": [
+            {
+              "source": "ich360_exp_all",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 7.0,
+                "p_value": 0.00115966796875,
+                "median_diff": -0.000740525650155921,
+                "rank_biserial": -0.8833333333333333,
+                "cliffs_delta": -0.04888888888888889,
+                "q_value_bh": 0.0014495849609375,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.9987039666770197,
+                "ci_low": 0.9981677285218126,
+                "ci_high": 0.9992847937114582,
+                "pct_change": -0.1296033322980339,
+                "pct_ci_low": -0.18322714781874305,
+                "pct_ci_high": -0.07152062885418253
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 55.0,
+                "p_value": 0.7757639320704545,
+                "median_diff": 6.356524160644472e-06,
+                "rank_biserial": -0.08333333333333333,
+                "cliffs_delta": 0.4222222222222222,
+                "q_value_bh": 0.7757639320704545,
+                "significant_fdr05": false
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 1.0000227712547387,
+                "ci_low": 0.9973390531679396,
+                "ci_high": 1.0000227712547387,
+                "pct_change": 0.0022771254738707114,
+                "pct_ci_low": -0.2660946832060418,
+                "pct_ci_high": 0.0022771254738707114
+              }
+            },
+            {
+              "source": "catpred_mean",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 6.103515625e-05,
+                "median_diff": -0.007871537940095097,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.06666666666666667,
+                "q_value_bh": 0.00010172526041666667,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.984468515334426,
+                "ci_low": 0.9813942742187867,
+                "ci_high": 0.9908954441193192,
+                "pct_change": -1.553148466557397,
+                "pct_ci_low": -1.8605725781213334,
+                "pct_ci_high": -0.910455588068082
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 0.0006467491225764764,
+                "median_diff": -0.001512805810868656,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.4666666666666667,
+                "q_value_bh": 0.0010833737311967714,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.9945806095251539,
+                "ci_low": 0.9936094246642497,
+                "ci_high": 0.9945806095251539,
+                "pct_change": -0.5419390474846075,
+                "pct_ci_low": -0.639057533575027,
+                "pct_ci_high": -0.5419390474846075
+              }
+            },
+            {
+              "source": "catpred_uq",
+              "vs": "ich360_exp_ref",
+              "test_type": "mann_whitney_u",
+              "control_effort_test": {
+                "n_x": 750,
+                "n_y": 15,
+                "u_statistic": 5346.0,
+                "p_value": 0.7424250904718654,
+                "cliffs_delta": -0.0496,
+                "magnitude": "negligible",
+                "q_value_bh": 0.7424250904718654,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 750,
+                "n_b": 15,
+                "ratio": 0.9703445835467248,
+                "ci_low": 0.5913643090950584,
+                "ci_high": 1.5850917122248553,
+                "pct_change": -2.9655416453275185,
+                "pct_ci_low": -40.86356909049415,
+                "pct_ci_high": 58.509171222485534
+              },
+              "atp_undershoot_test": {
+                "n_x": 750,
+                "n_y": 15,
+                "u_statistic": 3689.0,
+                "p_value": 0.02237096752168938,
+                "cliffs_delta": -0.3441777777777778,
+                "magnitude": "medium",
+                "q_value_bh": 0.027963709402111726,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 750,
+                "n_b": 15,
+                "ratio": 0.998390499561855,
+                "ci_low": 0.9084530171071555,
+                "ci_high": 0.998808338261148,
+                "pct_change": -0.16095004381450062,
+                "pct_ci_low": -9.154698289284447,
+                "pct_ci_high": -0.11916617388519901
+              }
+            },
+            {
+              "source": "gotenzymes2",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 6.103515625e-05,
+                "median_diff": -0.11629178073215629,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.21777777777777776,
+                "q_value_bh": 0.00010172526041666667,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.7449542370075011,
+                "ci_low": 0.6455298647915473,
+                "ci_high": 0.8776650841084543,
+                "pct_change": -25.50457629924989,
+                "pct_ci_low": -35.447013520845275,
+                "pct_ci_high": -12.233491589154566
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 0.0006467491225764764,
+                "median_diff": -0.040959726430058324,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.7066666666666667,
+                "q_value_bh": 0.0010833737311967714,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.8532681791194628,
+                "ci_low": 0.8532681791194611,
+                "ci_high": 0.8633421936955907,
+                "pct_change": -14.673182088053716,
+                "pct_ci_low": -14.673182088053894,
+                "pct_ci_high": -13.665780630440928
+              }
+            },
+            {
+              "source": "ideal_ha1",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 6.103515625e-05,
+                "median_diff": -0.08178204039440301,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.15555555555555556,
+                "q_value_bh": 0.00010172526041666667,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.8071105198056084,
+                "ci_low": 0.7715560093647008,
+                "ci_high": 0.9031734223306084,
+                "pct_change": -19.288948019439157,
+                "pct_ci_low": -22.84439906352992,
+                "pct_ci_high": -9.682657766939162
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 15,
+                "n_nonzero": 15,
+                "statistic": 0.0,
+                "p_value": 0.0006500242387180628,
+                "median_diff": -0.0384077874600314,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.7955555555555556,
+                "q_value_bh": 0.0010833737311967714,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 15,
+                "n_b": 15,
+                "ratio": 0.8624101017953247,
+                "ci_low": 0.8540732377577586,
+                "ci_high": 0.8624101017953255,
+                "pct_change": -13.758989820467526,
+                "pct_ci_low": -14.592676224224144,
+                "pct_ci_high": -13.758989820467448
+              }
+            }
+          ]
+        }
+      },
+      "iML1515": {
+        "all_rows": {
+          "summaries": {
+            "ich360_exp_ref": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0204287156717364,
+                "ci_low": 0.0109184574998747,
+                "ci_high": 0.0311727146334279,
+                "se": 0.005696311423399272
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.2113742114237102,
+                "ci_low": 0.2113742114237097,
+                "ci_high": 0.2113742114237115,
+                "se": 4.031707308679889e-16
+              }
+            },
+            "ich360_exp_all": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0215241283425018,
+                "ci_low": 0.0116516248981757,
+                "ci_high": 0.0321753430345212,
+                "se": 0.005775729728066681
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.221859381045323,
+                "ci_low": 0.221859381045322,
+                "ci_high": 0.2218593810453242,
+                "se": 6.365572284936084e-16
+              }
+            },
+            "catpred_mean": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.02309598065224225,
+                "ci_low": 0.0127617607565385,
+                "ci_high": 0.0336965599859052,
+                "se": 0.005895249924017916
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.23229663090555805,
+                "ci_low": 0.232296630905557,
+                "ci_high": 0.23229663090555905,
+                "se": 6.142583411149005e-16
+              }
+            },
+            "catpred_uq": {
+              "n_total": 300,
+              "n_used": 300,
+              "convergence": {
+                "k": 300,
+                "n": 300,
+                "rate": 1.0,
+                "ci_low": 0.9873570287754538,
+                "ci_high": 0.9999999999999998
+              },
+              "control_effort": {
+                "n": 300,
+                "estimate": 0.02182733437921655,
+                "ci_low": 0.0203764166801231,
+                "ci_high": 0.02519896524531185,
+                "se": 0.001922592411259545
+              },
+              "atp_undershoot": {
+                "n": 300,
+                "estimate": 0.2294310932363982,
+                "ci_low": 0.22887056170853554,
+                "ci_high": 0.2301228312816899,
+                "se": 0.00042301648906439246
+              }
+            },
+            "gotenzymes2": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0143026208767956,
+                "ci_low": 0.0069494496755812,
+                "ci_high": 0.024911851800436,
+                "se": 0.005022516608210234
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.1410199556901742,
+                "ci_low": 0.1410199556901735,
+                "ci_high": 0.1410199556901749,
+                "se": 3.2591852568145675e-16
+              }
+            },
+            "ideal_ha1": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0145779906547579,
+                "ci_low": 0.0073512681840197,
+                "ci_high": 0.0244042448632754,
+                "se": 0.004755185260896267
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.13631234496533529,
+                "ci_low": 0.1363123449653348,
+                "ci_high": 0.13631234496533573,
+                "se": 2.982455697544061e-16
+              }
+            }
+          },
+          "comparisons_vs_ref": [
+            {
+              "source": "ich360_exp_all",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.0008662353342420532,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 0.1,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.0536212206566138,
+                "ci_low": 1.0317535848421155,
+                "ci_high": 1.0672241824084017,
+                "pct_change": 5.362122065661379,
+                "pct_ci_low": 3.1753584842115545,
+                "pct_ci_high": 6.722418240840167
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.010485169621612653,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.0496047722708932,
+                "ci_low": 1.0496047722708899,
+                "ci_high": 1.049604772270896,
+                "pct_change": 4.960477227089322,
+                "pct_ci_low": 4.9604772270889885,
+                "pct_ci_high": 4.96047722708961
+              }
+            },
+            {
+              "source": "catpred_mean",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.002216968496245254,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 0.1,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.1305644967292816,
+                "ci_low": 1.0805148622491831,
+                "ci_high": 1.1688245117668823,
+                "pct_change": 13.05644967292816,
+                "pct_ci_low": 8.051486224918314,
+                "pct_ci_high": 16.882451176688228
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.020922419481847643,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.09898283873385,
+                "ci_low": 1.0989828387338465,
+                "ci_high": 1.0989828387338527,
+                "pct_change": 9.898283873385004,
+                "pct_ci_low": 9.89828387338465,
+                "pct_ci_high": 9.898283873385271
+              }
+            },
+            {
+              "source": "catpred_uq",
+              "vs": "ich360_exp_ref",
+              "test_type": "mann_whitney_u",
+              "control_effort_test": {
+                "n_x": 300,
+                "n_y": 10,
+                "u_statistic": 1645.0,
+                "p_value": 0.6043018866623087,
+                "cliffs_delta": 0.09666666666666666,
+                "magnitude": "negligible",
+                "q_value_bh": 0.6043018866623087,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 300,
+                "n_b": 10,
+                "ratio": 1.0684633694038423,
+                "ci_low": 0.6718950631978537,
+                "ci_high": 2.205184136916667,
+                "pct_change": 6.8463369403842345,
+                "pct_ci_low": -32.81049368021463,
+                "pct_ci_high": 120.5184136916667
+              },
+              "atp_undershoot_test": {
+                "n_x": 300,
+                "n_y": 10,
+                "u_statistic": 2900.0,
+                "p_value": 5.191424515727768e-07,
+                "cliffs_delta": 0.9333333333333333,
+                "magnitude": "large",
+                "q_value_bh": 2.595712257863884e-06,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 300,
+                "n_b": 10,
+                "ratio": 1.0854261344894722,
+                "ci_low": 1.0827742900469197,
+                "ci_high": 1.0886987098932202,
+                "pct_change": 8.542613448947222,
+                "pct_ci_low": 8.277429004691971,
+                "pct_ci_high": 8.869870989322015
+              }
+            },
+            {
+              "source": "gotenzymes2",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.004824430041734948,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.28,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.7001233511993907,
+                "ci_low": 0.6364863970630423,
+                "ci_high": 0.8095963246337984,
+                "pct_change": -29.987664880060926,
+                "pct_ci_low": -36.35136029369577,
+                "pct_ci_high": -19.040367536620163
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.07035425573353621,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.6671578086103068,
+                "ci_low": 0.6671578086103052,
+                "ci_high": 0.6671578086103073,
+                "pct_change": -33.28421913896932,
+                "pct_ci_low": -33.28421913896948,
+                "pct_ci_high": -33.28421913896927
+              }
+            },
+            {
+              "source": "ideal_ha1",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.005262963663903699,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.28,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.7136028955029653,
+                "ci_low": 0.672957913124896,
+                "ci_high": 0.7888438608964325,
+                "pct_change": -28.639710449703472,
+                "pct_ci_low": -32.7042086875104,
+                "pct_ci_high": -21.115613910356746
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.07506186645837501,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.6448863560374939,
+                "ci_low": 0.6448863560374914,
+                "ci_high": 0.644886356037495,
+                "pct_change": -35.51136439625061,
+                "pct_ci_low": -35.511364396250855,
+                "pct_ci_high": -35.5113643962505
+              }
+            }
+          ]
+        },
+        "converged_only": {
+          "summaries": {
+            "ich360_exp_ref": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0204287156717364,
+                "ci_low": 0.0109184574998747,
+                "ci_high": 0.0311727146334279,
+                "se": 0.005696311423399272
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.2113742114237102,
+                "ci_low": 0.2113742114237097,
+                "ci_high": 0.2113742114237115,
+                "se": 4.031707308679889e-16
+              }
+            },
+            "ich360_exp_all": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0215241283425018,
+                "ci_low": 0.0116516248981757,
+                "ci_high": 0.0321753430345212,
+                "se": 0.005775729728066681
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.221859381045323,
+                "ci_low": 0.221859381045322,
+                "ci_high": 0.2218593810453242,
+                "se": 6.365572284936084e-16
+              }
+            },
+            "catpred_mean": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.02309598065224225,
+                "ci_low": 0.0127617607565385,
+                "ci_high": 0.0336965599859052,
+                "se": 0.005895249924017916
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.23229663090555805,
+                "ci_low": 0.232296630905557,
+                "ci_high": 0.23229663090555905,
+                "se": 6.142583411149005e-16
+              }
+            },
+            "catpred_uq": {
+              "n_total": 300,
+              "n_used": 300,
+              "convergence": {
+                "k": 300,
+                "n": 300,
+                "rate": 1.0,
+                "ci_low": 0.9873570287754538,
+                "ci_high": 0.9999999999999998
+              },
+              "control_effort": {
+                "n": 300,
+                "estimate": 0.02182733437921655,
+                "ci_low": 0.0203764166801231,
+                "ci_high": 0.02519896524531185,
+                "se": 0.001922592411259545
+              },
+              "atp_undershoot": {
+                "n": 300,
+                "estimate": 0.2294310932363982,
+                "ci_low": 0.22887056170853554,
+                "ci_high": 0.2301228312816899,
+                "se": 0.00042301648906439246
+              }
+            },
+            "gotenzymes2": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0143026208767956,
+                "ci_low": 0.0069494496755812,
+                "ci_high": 0.024911851800436,
+                "se": 0.005022516608210234
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.1410199556901742,
+                "ci_low": 0.1410199556901735,
+                "ci_high": 0.1410199556901749,
+                "se": 3.2591852568145675e-16
+              }
+            },
+            "ideal_ha1": {
+              "n_total": 10,
+              "n_used": 10,
+              "convergence": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "ci_low": 0.7224672001371107,
+                "ci_high": 0.9999999999999999
+              },
+              "control_effort": {
+                "n": 10,
+                "estimate": 0.0145779906547579,
+                "ci_low": 0.0073512681840197,
+                "ci_high": 0.0244042448632754,
+                "se": 0.004755185260896267
+              },
+              "atp_undershoot": {
+                "n": 10,
+                "estimate": 0.13631234496533529,
+                "ci_low": 0.1363123449653348,
+                "ci_high": 0.13631234496533573,
+                "se": 2.982455697544061e-16
+              }
+            }
+          },
+          "comparisons_vs_ref": [
+            {
+              "source": "ich360_exp_all",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.0008662353342420532,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 0.1,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.0536212206566138,
+                "ci_low": 1.0317535848421155,
+                "ci_high": 1.0672241824084017,
+                "pct_change": 5.362122065661379,
+                "pct_ci_low": 3.1753584842115545,
+                "pct_ci_high": 6.722418240840167
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.010485169621612653,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.0496047722708932,
+                "ci_low": 1.0496047722708899,
+                "ci_high": 1.049604772270896,
+                "pct_change": 4.960477227089322,
+                "pct_ci_low": 4.9604772270889885,
+                "pct_ci_high": 4.96047722708961
+              }
+            },
+            {
+              "source": "catpred_mean",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.002216968496245254,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 0.1,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.1305644967292816,
+                "ci_low": 1.0805148622491831,
+                "ci_high": 1.1688245117668823,
+                "pct_change": 13.05644967292816,
+                "pct_ci_low": 8.051486224918314,
+                "pct_ci_high": 16.882451176688228
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": 0.020922419481847643,
+                "rank_biserial": 1.0,
+                "cliffs_delta": 1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 1.09898283873385,
+                "ci_low": 1.0989828387338465,
+                "ci_high": 1.0989828387338527,
+                "pct_change": 9.898283873385004,
+                "pct_ci_low": 9.89828387338465,
+                "pct_ci_high": 9.898283873385271
+              }
+            },
+            {
+              "source": "catpred_uq",
+              "vs": "ich360_exp_ref",
+              "test_type": "mann_whitney_u",
+              "control_effort_test": {
+                "n_x": 300,
+                "n_y": 10,
+                "u_statistic": 1645.0,
+                "p_value": 0.6043018866623087,
+                "cliffs_delta": 0.09666666666666666,
+                "magnitude": "negligible",
+                "q_value_bh": 0.6043018866623087,
+                "significant_fdr05": false
+              },
+              "control_effort_ratio": {
+                "n_a": 300,
+                "n_b": 10,
+                "ratio": 1.0684633694038423,
+                "ci_low": 0.6718950631978537,
+                "ci_high": 2.205184136916667,
+                "pct_change": 6.8463369403842345,
+                "pct_ci_low": -32.81049368021463,
+                "pct_ci_high": 120.5184136916667
+              },
+              "atp_undershoot_test": {
+                "n_x": 300,
+                "n_y": 10,
+                "u_statistic": 2900.0,
+                "p_value": 5.191424515727768e-07,
+                "cliffs_delta": 0.9333333333333333,
+                "magnitude": "large",
+                "q_value_bh": 2.595712257863884e-06,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 300,
+                "n_b": 10,
+                "ratio": 1.0854261344894722,
+                "ci_low": 1.0827742900469197,
+                "ci_high": 1.0886987098932202,
+                "pct_change": 8.542613448947222,
+                "pct_ci_low": 8.277429004691971,
+                "pct_ci_high": 8.869870989322015
+              }
+            },
+            {
+              "source": "gotenzymes2",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.004824430041734948,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.28,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.7001233511993907,
+                "ci_low": 0.6364863970630423,
+                "ci_high": 0.8095963246337984,
+                "pct_change": -29.987664880060926,
+                "pct_ci_low": -36.35136029369577,
+                "pct_ci_high": -19.040367536620163
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.07035425573353621,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.6671578086103068,
+                "ci_low": 0.6671578086103052,
+                "ci_high": 0.6671578086103073,
+                "pct_change": -33.28421913896932,
+                "pct_ci_low": -33.28421913896948,
+                "pct_ci_high": -33.28421913896927
+              }
+            },
+            {
+              "source": "ideal_ha1",
+              "vs": "ich360_exp_ref",
+              "test_type": "wilcoxon_signed_rank",
+              "control_effort_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.005262963663903699,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -0.28,
+                "q_value_bh": 0.00244140625,
+                "significant_fdr05": true
+              },
+              "control_effort_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.7136028955029653,
+                "ci_low": 0.672957913124896,
+                "ci_high": 0.7888438608964325,
+                "pct_change": -28.639710449703472,
+                "pct_ci_low": -32.7042086875104,
+                "pct_ci_high": -21.115613910356746
+              },
+              "atp_undershoot_test": {
+                "n_pairs": 10,
+                "n_nonzero": 10,
+                "statistic": 0.0,
+                "p_value": 0.001953125,
+                "median_diff": -0.07506186645837501,
+                "rank_biserial": -1.0,
+                "cliffs_delta": -1.0,
+                "q_value_bh": 0.001953125,
+                "significant_fdr05": true
+              },
+              "atp_undershoot_ratio": {
+                "n_a": 10,
+                "n_b": 10,
+                "ratio": 0.6448863560374939,
+                "ci_low": 0.6448863560374914,
+                "ci_high": 0.644886356037495,
+                "pct_change": -35.51136439625061,
+                "pct_ci_low": -35.511364396250855,
+                "pct_ci_high": -35.5113643962505
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "cross_species_dual": {
+    "n_total": 2240,
+    "overall_convergence": {
+      "k": 2060,
+      "n": 2240,
+      "rate": 0.9196428571428571,
+      "ci_low": 0.907653545501191,
+      "ci_high": 0.930195310802623
+    },
+    "species": [
+      {
+        "model_id": "STM_v1_0",
+        "species": "S. Typhimurium LT2",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4287373905298497,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.2092164287972582,
+          "ci_low": 0.1397851884115659,
+          "ci_high": 0.37016490772983607,
+          "se": 0.05527981610840704
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.2003282790829667,
+          "ci_low": 0.1376205171307237,
+          "ci_high": 0.32937277542404825,
+          "se": 0.05143919779214941
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0443679232656438,
+          "ci_low": 0.5534487821622965,
+          "ci_high": 2.006602144302391,
+          "pct_change": 4.436792326564376,
+          "pct_ci_low": -44.65512178377035,
+          "pct_ci_high": 100.6602144302391
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0443679232656438,
+          "ci_low": 1.017503956938366,
+          "ci_high": 1.1251724291364167,
+          "pct_change": 4.436792326564376,
+          "pct_ci_low": 1.7503956938365928,
+          "pct_ci_high": 12.517242913641669
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 113.0,
+          "p_value": 4.901414120880568e-13,
+          "median_diff": 0.00998077551701046,
+          "rank_biserial": 0.9302469135802469,
+          "cliffs_delta": 0.023125,
+          "magnitude": "negligible",
+          "q_value_bh": 7.964797946430923e-13,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 1.0,
+          "p_value": 8.151640779241876e-15,
+          "median_diff": 0.007420871836060397,
+          "rank_biserial": 0.9993827160493827,
+          "q_value_bh": 2.119426602602888e-14,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "e_coli_core",
+        "species": "E. coli core",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4132494285282861,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.37113144977307466,
+          "ci_low": 0.2243745492462864,
+          "ci_high": 0.5514248514726163,
+          "se": 0.08283991497747281
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.41097048990083884,
+          "ci_low": 0.24870143667089253,
+          "ci_high": 0.5841797016196665,
+          "se": 0.0861012664991201
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.9030610686003836,
+          "ci_low": 0.4965108127308826,
+          "ci_high": 1.6746152791320474,
+          "pct_change": -9.69389313996164,
+          "pct_ci_low": -50.34891872691174,
+          "pct_ci_high": 67.46152791320475
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.9030610686003836,
+          "ci_low": 0.8373722629737441,
+          "ci_high": 0.9722941174184979,
+          "pct_change": -9.69389313996164,
+          "pct_ci_low": -16.262773702625587,
+          "pct_ci_high": -2.7705882581502084
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 416.0,
+          "p_value": 7.707668015609944e-09,
+          "median_diff": -0.015421737886354994,
+          "rank_biserial": -0.7432098765432099,
+          "cliffs_delta": -0.0334375,
+          "magnitude": "negligible",
+          "q_value_bh": 1.1133298244769918e-08,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 228.0,
+          "p_value": 2.4407768425882075e-11,
+          "median_diff": -0.002160782647353532,
+          "rank_biserial": -0.8592592592592593,
+          "q_value_bh": 3.966262369205837e-11,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iAB_RBC_283",
+        "species": "Homo sapiens RBC",
+        "domain": "Eukaryota",
+        "mean_eps_gotenzymes2": 0.5428441254443457,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 2.0420940859028196,
+          "ci_low": 1.1735009844173934,
+          "ci_high": 3.5276957851568698,
+          "se": 0.5625649805721451
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 2.8704746651572424,
+          "ci_low": 1.7499875079463971,
+          "ci_high": 4.469487600899563,
+          "se": 0.7335261258656279
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.7114133807521187,
+          "ci_low": 0.3479936012429178,
+          "ci_high": 1.5413560396899941,
+          "pct_change": -28.85866192478813,
+          "pct_ci_low": -65.20063987570822,
+          "pct_ci_high": 54.13560396899941
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.7114133807521187,
+          "ci_low": 0.5798645536578215,
+          "ci_high": 0.8721251111167483,
+          "pct_change": -28.85866192478813,
+          "pct_ci_low": -42.01354463421785,
+          "pct_ci_high": -12.787488888325171
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.849526548031477e-15,
+          "median_diff": -0.6028090040814195,
+          "rank_biserial": -1.0,
+          "cliffs_delta": -0.1125,
+          "magnitude": "negligible",
+          "q_value_bh": 1.4577692160629888e-14,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 1224.0,
+          "p_value": 0.05752113652907018,
+          "median_diff": -0.00038619277016845033,
+          "rank_biserial": -0.24444444444444444,
+          "q_value_bh": 0.05752113652907018,
+          "significant_fdr05": false
+        }
+      },
+      {
+        "model_id": "iAF692",
+        "species": "M. barkeri",
+        "domain": "Archaea",
+        "mean_eps_gotenzymes2": 0.4172772265752166,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.16368747379007748,
+          "ci_low": 0.1037239642524531,
+          "ci_high": 0.2605998250701444,
+          "se": 0.03649507840101051
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.14936255684681188,
+          "ci_low": 0.09225394251985014,
+          "ci_high": 0.23361555877656925,
+          "se": 0.03451171112296864
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0959070147544234,
+          "ci_low": 0.5986719060443785,
+          "ci_high": 2.0481137503757125,
+          "pct_change": 9.590701475442343,
+          "pct_ci_low": -40.132809395562155,
+          "pct_ci_high": 104.81137503757125
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0959070147544234,
+          "ci_low": 1.0246634455829842,
+          "ci_high": 1.1695987033533122,
+          "pct_change": 9.590701475442343,
+          "pct_ci_low": 2.4663445582984167,
+          "pct_ci_high": 16.959870335331217
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.849526548031477e-15,
+          "median_diff": 0.011460313827547662,
+          "rank_biserial": 1.0,
+          "cliffs_delta": 0.03375,
+          "magnitude": "negligible",
+          "q_value_bh": 1.4577692160629888e-14,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 419.0,
+          "p_value": 8.394421367900993e-09,
+          "median_diff": 0.00012113366192810157,
+          "rank_biserial": 0.741358024691358,
+          "q_value_bh": 1.0912747778271291e-08,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iHN637",
+        "species": "C. ljungdahlii",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.454509443211343,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.0023337575478414,
+          "ci_low": 0.001414844830079,
+          "ci_high": 0.0039905084272196505,
+          "se": 0.000682842592443234
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.0026637651114584998,
+          "ci_low": 0.0016251465914576,
+          "ci_high": 0.0044713944229143494,
+          "se": 0.0007393308850352614
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.8761123635873398,
+          "ci_low": 0.419775351560894,
+          "ci_high": 1.841308705078592,
+          "pct_change": -12.38876364126602,
+          "pct_ci_low": -58.022464843910605,
+          "pct_ci_high": 84.13087050785919
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.8761123635873398,
+          "ci_low": 0.8060390557874145,
+          "ci_high": 0.9593241022530831,
+          "pct_change": -12.38876364126602,
+          "pct_ci_low": -19.396094421258546,
+          "pct_ci_high": -4.067589774691694
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.849526548031477e-15,
+          "median_diff": -0.0002886740598682998,
+          "rank_biserial": -1.0,
+          "cliffs_delta": -0.046875,
+          "magnitude": "negligible",
+          "q_value_bh": 1.4577692160629888e-14,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 375.0,
+          "p_value": 2.3525859611578174e-09,
+          "median_diff": -0.00016999049655750005,
+          "rank_biserial": -0.7685185185185185,
+          "q_value_bh": 3.398179721672403e-09,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iIT341",
+        "species": "H. pylori 26695",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.41743794941375,
+        "convergence_all": {
+          "k": 157,
+          "n": 160,
+          "rate": 0.98125,
+          "ci_low": 0.9463298879006856,
+          "ci_high": 0.9936031492467405
+        },
+        "convergence_gotenzymes2": {
+          "k": 78,
+          "n": 80,
+          "rate": 0.975,
+          "ci_low": 0.9133556701442198,
+          "ci_high": 0.9931171067970292
+        },
+        "convergence_topology": {
+          "k": 79,
+          "n": 80,
+          "rate": 0.9875,
+          "ci_low": 0.9325372992233133,
+          "ci_high": 0.9977900244795476
+        },
+        "n_matched_both_converged": 77,
+        "effort_gotenzymes2_conv": {
+          "n": 78,
+          "estimate": 6.246283711657391,
+          "ci_low": 3.390868126916752,
+          "ci_high": 14.665034051231,
+          "se": 2.786733569069953
+        },
+        "effort_topology_conv": {
+          "n": 79,
+          "estimate": 7.2373427875121,
+          "ci_low": 3.817477358366869,
+          "ci_high": 13.264097833866424,
+          "se": 2.2537826177348137
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 78,
+          "n_b": 79,
+          "ratio": 0.8630631289753522,
+          "ci_low": 0.3647249623215517,
+          "ci_high": 2.30999549088826,
+          "pct_change": -13.69368710246478,
+          "pct_ci_low": -63.52750376784483,
+          "pct_ci_high": 130.999549088826
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 77,
+          "n_b": 77,
+          "ratio": 0.9309000785910885,
+          "ci_low": 0.558491644832926,
+          "ci_high": 1.4281135045852829,
+          "pct_change": -6.909992140891152,
+          "pct_ci_low": -44.150835516707396,
+          "pct_ci_high": 42.81135045852829
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 77,
+          "n_nonzero": 77,
+          "statistic": 1171.0,
+          "p_value": 0.09332702497618302,
+          "median_diff": -0.0038522391084386993,
+          "rank_biserial": 0.22011322011322013,
+          "cliffs_delta": 0.0028672626075223477,
+          "magnitude": "negligible",
+          "q_value_bh": 0.09332702497618302,
+          "significant_fdr05": false
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 77,
+          "n_nonzero": 77,
+          "statistic": 0.0,
+          "p_value": 2.452533238292255e-14,
+          "median_diff": 0.0015361389731388952,
+          "rank_biserial": 1.0,
+          "q_value_bh": 5.313822016299886e-14,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iJN1463",
+        "species": "P. putida KT2440",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4408681704739497,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.0023846861602383,
+          "ci_low": 0.0015196878361047,
+          "ci_high": 0.0040543443815457,
+          "se": 0.000614128723038603
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.00217940136755755,
+          "ci_low": 0.00134972244311365,
+          "ci_high": 0.0036329445906038,
+          "se": 0.0005547129995371027
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0941932017372331,
+          "ci_low": 0.56160284886575,
+          "ci_high": 2.172896525781157,
+          "pct_change": 9.41932017372331,
+          "pct_ci_low": -43.839715113425,
+          "pct_ci_high": 117.28965257811569
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0941932017372331,
+          "ci_low": 1.0656015697531258,
+          "ci_high": 1.1363700436105946,
+          "pct_change": 9.41932017372331,
+          "pct_ci_low": 6.560156975312581,
+          "pct_ci_high": 13.637004361059457
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.849526548031477e-15,
+          "median_diff": 0.00022542695713600016,
+          "rank_biserial": 1.0,
+          "cliffs_delta": 0.0421875,
+          "magnitude": "negligible",
+          "q_value_bh": 1.4577692160629888e-14,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.786763526134954e-15,
+          "median_diff": 0.001035042659995749,
+          "rank_biserial": 1.0,
+          "q_value_bh": 2.119426602602888e-14,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iML1515",
+        "species": "E. coli K-12 iML1515",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.3903730639710457,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.034963531861656155,
+          "ci_low": 0.0240121145665414,
+          "ci_high": 0.0599390821671475,
+          "se": 0.008750988092870527
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.03469169895037735,
+          "ci_low": 0.02380353141299655,
+          "ci_high": 0.0572712810673679,
+          "se": 0.008311361829029043
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0078356759542861,
+          "ci_low": 0.5378759456092629,
+          "ci_high": 1.8962274289833863,
+          "pct_change": 0.7835675954286137,
+          "pct_ci_low": -46.21240543907371,
+          "pct_ci_high": 89.62274289833863
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0078356759542861,
+          "ci_low": 0.9569371468551514,
+          "ci_high": 1.0465818303704693,
+          "pct_change": 0.7835675954286137,
+          "pct_ci_low": -4.3062853144848585,
+          "pct_ci_high": 4.658183037046926
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 680.0,
+          "p_value": 6.52845046343047e-06,
+          "median_diff": 0.0005886571117046987,
+          "rank_biserial": 0.5802469135802469,
+          "cliffs_delta": 0.0096875,
+          "magnitude": "negligible",
+          "q_value_bh": 7.715441456781464e-06,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.84191474748989e-15,
+          "median_diff": 0.005514035281457094,
+          "rank_biserial": 1.0,
+          "q_value_bh": 2.119426602602888e-14,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iMM904",
+        "species": "S. cerevisiae S288C",
+        "domain": "Eukaryota",
+        "mean_eps_gotenzymes2": 0.3751221968141984,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.00522793844186975,
+          "ci_low": 0.0032157238735151,
+          "ci_high": 0.0088810562080411,
+          "se": 0.0014556263628392962
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.0105715376004719,
+          "ci_low": 0.007073948094944,
+          "ci_high": 0.0151436069707691,
+          "se": 0.0021349142618915426
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.4945296171142012,
+          "ci_low": 0.2690534066469296,
+          "ci_high": 0.9566811286789886,
+          "pct_change": -50.547038288579884,
+          "pct_ci_low": -73.09465933530703,
+          "pct_ci_high": -4.3318871321011425
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.4945296171142012,
+          "ci_low": 0.3719639124889781,
+          "ci_high": 0.684461355966556,
+          "pct_change": -50.547038288579884,
+          "pct_ci_low": -62.80360875110219,
+          "pct_ci_high": -31.5538644033444
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.849526548031477e-15,
+          "median_diff": -0.0038298408378349487,
+          "rank_biserial": -1.0,
+          "cliffs_delta": -0.203125,
+          "magnitude": "small",
+          "q_value_bh": 1.4577692160629888e-14,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.84606578244351e-15,
+          "median_diff": -0.00046890771333549935,
+          "rank_biserial": -1.0,
+          "q_value_bh": 2.119426602602888e-14,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iNF517",
+        "species": "L. lactis MG1363",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4630269440695558,
+        "convergence_all": {
+          "k": 139,
+          "n": 160,
+          "rate": 0.86875,
+          "ci_low": 0.8076812686575604,
+          "ci_high": 0.9125271624034547
+        },
+        "convergence_gotenzymes2": {
+          "k": 69,
+          "n": 80,
+          "rate": 0.8625,
+          "ci_low": 0.7703289993301339,
+          "ci_high": 0.9214528567566089
+        },
+        "convergence_topology": {
+          "k": 70,
+          "n": 80,
+          "rate": 0.875,
+          "ci_low": 0.7849719790084033,
+          "ci_high": 0.9306644238399513
+        },
+        "n_matched_both_converged": 68,
+        "effort_gotenzymes2_conv": {
+          "n": 69,
+          "estimate": 0.9630861836957134,
+          "ci_low": 0.5561474679667179,
+          "ci_high": 2.0641168676889965,
+          "se": 0.40062763332339363
+        },
+        "effort_topology_conv": {
+          "n": 70,
+          "estimate": 1.6835683628693072,
+          "ci_low": 0.893228792822763,
+          "ci_high": 2.711018415621523,
+          "se": 0.46047760194592274
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 69,
+          "n_b": 70,
+          "ratio": 0.572050535598284,
+          "ci_low": 0.28560902838870955,
+          "ci_high": 1.6633467568548896,
+          "pct_change": -42.7949464401716,
+          "pct_ci_low": -71.43909716112904,
+          "pct_ci_high": 66.33467568548896
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 68,
+          "n_b": 68,
+          "ratio": 0.5952333040886891,
+          "ci_low": 0.5469499618751924,
+          "ci_high": 0.9454065115159437,
+          "pct_change": -40.476669591131085,
+          "pct_ci_low": -45.30500381248076,
+          "pct_ci_high": -5.459348848405632
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 68,
+          "n_nonzero": 68,
+          "statistic": 373.0,
+          "p_value": 1.017193428437489e-06,
+          "median_diff": -0.15889486925409624,
+          "rank_biserial": -0.6820119352088662,
+          "cliffs_delta": -0.0523356401384083,
+          "magnitude": "negligible",
+          "q_value_bh": 1.3223514569687358e-06,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 68,
+          "n_nonzero": 68,
+          "statistic": 606.0,
+          "p_value": 0.0005310790541106846,
+          "median_diff": 0.00017861744150274653,
+          "rank_biserial": 0.4833759590792839,
+          "q_value_bh": 0.0005753356419532416,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iNJ661",
+        "species": "M. tuberculosis H37Rv",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4339127250782228,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.08500882172532465,
+          "ci_low": 0.0480417764152227,
+          "ci_high": 0.17026962243683175,
+          "se": 0.03025504779350525
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.10023379087545645,
+          "ci_low": 0.0517522426900888,
+          "ci_high": 0.1866395551857995,
+          "se": 0.03231481777282677
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.8481054241573155,
+          "ci_low": 0.38678160087721064,
+          "ci_high": 2.1258887465837604,
+          "pct_change": -15.189457584268451,
+          "pct_ci_low": -61.32183991227893,
+          "pct_ci_high": 112.58887465837604
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 0.8481054241573155,
+          "ci_low": 0.8264802593836684,
+          "ci_high": 1.0500160382333898,
+          "pct_change": -15.189457584268451,
+          "pct_ci_low": -17.351974061633157,
+          "pct_ci_high": 5.001603823338985
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 970.0,
+          "p_value": 0.0018233832226141628,
+          "median_diff": -0.00347507436122425,
+          "rank_biserial": -0.4012345679012346,
+          "cliffs_delta": -0.0278125,
+          "magnitude": "negligible",
+          "q_value_bh": 0.0019753318244986762,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 566.0,
+          "p_value": 4.2974469040719034e-07,
+          "median_diff": -0.0004688702622986027,
+          "rank_biserial": -0.6506172839506172,
+          "q_value_bh": 5.078800886630431e-07,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iSB619",
+        "species": "S. aureus N315",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4408010027010301,
+        "convergence_all": {
+          "k": 4,
+          "n": 160,
+          "rate": 0.025,
+          "ci_low": 0.00976399254626252,
+          "ci_high": 0.06250989286666742
+        },
+        "convergence_gotenzymes2": {
+          "k": 0,
+          "n": 80,
+          "rate": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0458181295355271
+        },
+        "convergence_topology": {
+          "k": 4,
+          "n": 80,
+          "rate": 0.05,
+          "ci_low": 0.019613554535544288,
+          "ci_high": 0.1216227620464301
+        },
+        "n_matched_both_converged": 0,
+        "effort_gotenzymes2_conv": {
+          "n": 0,
+          "estimate": null,
+          "ci_low": null,
+          "ci_high": null,
+          "se": null
+        },
+        "effort_topology_conv": {
+          "n": 4,
+          "estimate": 2.72017268596964,
+          "ci_low": 1.6232604853121408,
+          "ci_high": 12.982745218006492,
+          "se": 3.0063515194084998
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 0,
+          "n_b": 4,
+          "ratio": null,
+          "ci_low": null,
+          "ci_high": null,
+          "pct_change": null,
+          "pct_ci_low": null,
+          "pct_ci_high": null
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 0,
+          "n_b": 0,
+          "ratio": null,
+          "ci_low": null,
+          "ci_high": null,
+          "pct_change": null,
+          "pct_ci_low": null,
+          "pct_ci_high": null
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 0,
+          "n_nonzero": 0,
+          "statistic": null,
+          "p_value": null,
+          "median_diff": null,
+          "rank_biserial": null,
+          "cliffs_delta": null,
+          "magnitude": "undefined",
+          "q_value_bh": null,
+          "significant_fdr05": false
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 0,
+          "n_nonzero": 0,
+          "statistic": null,
+          "p_value": null,
+          "median_diff": null,
+          "rank_biserial": null,
+          "q_value_bh": null,
+          "significant_fdr05": false
+        }
+      },
+      {
+        "model_id": "iYL1228",
+        "species": "K. pneumoniae MGH78578",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4233524703407595,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 0.02854312888942365,
+          "ci_low": 0.01970094081388475,
+          "ci_high": 0.0472505321934263,
+          "se": 0.007014445326766106
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 0.02605572437760165,
+          "ci_low": 0.017524190679849103,
+          "ci_high": 0.0443946822362414,
+          "se": 0.006380340814854879
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.095464799818049,
+          "ci_low": 0.5850756467929995,
+          "ci_high": 2.06079976885503,
+          "pct_change": 9.54647998180489,
+          "pct_ci_low": -41.49243532070005,
+          "pct_ci_high": 106.07997688550302
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.095464799818049,
+          "ci_low": 1.0672961860388388,
+          "ci_high": 1.112850767487413,
+          "pct_change": 9.54647998180489,
+          "pct_ci_low": 6.72961860388388,
+          "pct_ci_high": 11.285076748741307
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.849526548031477e-15,
+          "median_diff": 0.0025647835197379967,
+          "rank_biserial": 1.0,
+          "cliffs_delta": 0.038125,
+          "magnitude": "negligible",
+          "q_value_bh": 1.4577692160629888e-14,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.848834280717969e-15,
+          "median_diff": 0.008014708765268955,
+          "rank_biserial": 1.0,
+          "q_value_bh": 2.119426602602888e-14,
+          "significant_fdr05": true
+        }
+      },
+      {
+        "model_id": "iYO844",
+        "species": "B. subtilis 168",
+        "domain": "Bacteria",
+        "mean_eps_gotenzymes2": 0.4246652663160393,
+        "convergence_all": {
+          "k": 160,
+          "n": 160,
+          "rate": 1.0,
+          "ci_low": 0.9765538048284949,
+          "ci_high": 1.0
+        },
+        "convergence_gotenzymes2": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "convergence_topology": {
+          "k": 80,
+          "n": 80,
+          "rate": 1.0,
+          "ci_low": 0.9541818704644728,
+          "ci_high": 0.9999999999999999
+        },
+        "n_matched_both_converged": 80,
+        "effort_gotenzymes2_conv": {
+          "n": 80,
+          "estimate": 1.489918971312223,
+          "ci_low": 0.8854904347828928,
+          "ci_high": 2.2529041919546624,
+          "se": 0.41334814762564964
+        },
+        "effort_topology_conv": {
+          "n": 80,
+          "estimate": 1.4529728075729265,
+          "ci_low": 0.8623420820166855,
+          "ci_high": 2.1907908288041953,
+          "se": 0.4023637911824966
+        },
+        "effort_ratio_conv_unpaired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0254279801705388,
+          "ci_low": 0.49654618954452073,
+          "ci_high": 2.1817655772884343,
+          "pct_change": 2.542798017053882,
+          "pct_ci_low": -50.34538104554793,
+          "pct_ci_high": 118.17655772884343
+        },
+        "effort_ratio_matched_paired": {
+          "n_a": 80,
+          "n_b": 80,
+          "ratio": 1.0254279801705388,
+          "ci_low": 1.0111366606604946,
+          "ci_high": 1.0576441181394172,
+          "pct_change": 2.542798017053882,
+          "pct_ci_low": 1.1136660660494568,
+          "pct_ci_high": 5.764411813941717
+        },
+        "effort_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 0.0,
+          "p_value": 7.849526548031477e-15,
+          "median_diff": 0.022543419228501504,
+          "rank_biserial": 1.0,
+          "cliffs_delta": 0.02375,
+          "magnitude": "negligible",
+          "q_value_bh": 1.4577692160629888e-14,
+          "significant_fdr05": true
+        },
+        "undershoot_wilcoxon_paired": {
+          "n_pairs": 80,
+          "n_nonzero": 80,
+          "statistic": 117.0,
+          "p_value": 5.643895241129601e-13,
+          "median_diff": 0.002063031395731982,
+          "rank_biserial": 0.9277777777777778,
+          "q_value_bh": 1.0481519733526402e-12,
+          "significant_fdr05": true
+        }
+      }
+    ],
+    "eukaryota_vs_bacteria_effort_ratio_mwu": {
+      "n_x": 2,
+      "n_y": 10,
+      "u_statistic": 1.0,
+      "p_value": 0.06060606060606061,
+      "cliffs_delta": -0.9,
+      "magnitude": "large"
+    }
+  },
+  "cobrak": {
+    "ich360": {
+      "n_rows": 126,
+      "n_nlp_optimal": 126,
+      "max_nlp_minus_lp": 8.701400044941465e-09,
+      "mean_pfba_biomass": 0.5745429751768164,
+      "mean_lp_biomass": 0.5724524070216346,
+      "mean_nlp_biomass": 0.33777904810052234,
+      "nlp_vs_lp_mean_ratio": {
+        "n_a": 126,
+        "n_b": 126,
+        "ratio": 0.5900561233691463,
+        "ci_low": 0.5353722990470451,
+        "ci_high": 0.6411474986082658,
+        "pct_change": -40.99438766308538,
+        "pct_ci_low": -46.46277009529549,
+        "pct_ci_high": -35.88525013917342
+      },
+      "nlp_vs_lp_median_ratio": {
+        "n_a": 126,
+        "n_b": 126,
+        "ratio": 0.35427287628163534,
+        "ci_low": 0.20365680306198672,
+        "ci_high": 0.5709955424521141,
+        "pct_change": -64.57271237183646,
+        "pct_ci_low": -79.63431969380133,
+        "pct_ci_high": -42.900445754788585
+      },
+      "nlp_vs_lp_wilcoxon": {
+        "n_pairs": 126,
+        "n_nonzero": 126,
+        "statistic": 45.0,
+        "p_value": 5.895639341176753e-22,
+        "median_diff": -0.18982499733780173,
+        "rank_biserial": -0.9887514060742407
+      },
+      "fec_convergence": {
+        "k": 126,
+        "n": 126,
+        "rate": 1.0,
+        "ci_low": 0.9704142355178014,
+        "ci_high": 0.9999999999999998
+      },
+      "fec_effort_low_vs_high_o2_mwu": {
+        "n_x": 63,
+        "n_y": 63,
+        "u_statistic": 2906.0,
+        "p_value": 6.998339987686228e-06,
+        "cliffs_delta": 0.46434870244394055,
+        "magnitude": "medium"
+      },
+      "fec_effort_low_vs_high_o2_ratio": {
+        "n_a": 63,
+        "n_b": 63,
+        "ratio": 3.2502380015687655,
+        "ci_low": 1.5338373675046304,
+        "ci_high": 5.736265667259226,
+        "pct_change": 225.02380015687655,
+        "pct_ci_low": 53.383736750463044,
+        "pct_ci_high": 473.6265667259226
+      }
+    },
+    "e_coli_core_threeway": {
+      "n_rows": 486,
+      "n_nlp_optimal": 486,
+      "n_nlp_failed_lp_fallback": 0,
+      "max_abs_lp_minus_pfba": 0.01687344582343442,
+      "mean_pfba_biomass": 0.5656995573017582,
+      "mean_lp_biomass": 0.5643928934216621,
+      "mean_nlp_biomass": 0.5643830168884381,
+      "fec_convergence": {
+        "k": 486,
+        "n": 486,
+        "rate": 1.0,
+        "ci_low": 0.992157750734406,
+        "ci_high": 1.0
+      },
+      "fec_effort_low_vs_high_o2_mwu": {
+        "n_x": 243,
+        "n_y": 243,
+        "u_statistic": 41481.0,
+        "p_value": 1.1319427653938279e-14,
+        "cliffs_delta": 0.40496875476299343,
+        "magnitude": "medium"
+      },
+      "fec_effort_low_vs_high_o2_ratio": {
+        "n_a": 243,
+        "n_b": 243,
+        "ratio": 2.9862922427464222,
+        "ci_low": 1.979076342073724,
+        "ci_high": 3.7366428808762158,
+        "pct_change": 198.6292242746422,
+        "pct_ci_low": 97.90763420737241,
+        "pct_ci_high": 273.66428808762157
+      }
+    }
+  },
+  "scalability": {
+    "n_rows": 20,
+    "non_converged_labels": [
+      "iSB619",
+      "iSB619",
+      "iSB619"
+    ],
+    "step_ms_vs_nv": {
+      "implicit_euler": {
+        "all_rows": {
+          "n": 16,
+          "exponent": 0.8007496863399141,
+          "intercept_log": -0.7324615857455092,
+          "prefactor": 0.48072418863301863,
+          "r_squared": 0.7305079223347019,
+          "se_exponent": 0.12998501708414298,
+          "ci_low_t": 0.5219595520690758,
+          "ci_high_t": 1.0795398206107523,
+          "ci_low_boot": 0.6233372892088244,
+          "ci_high_boot": 0.9387987101133611,
+          "loo_exponent_min": 0.7680878538787929,
+          "loo_exponent_max": 0.8248044134702653
+        },
+        "converged_only": {
+          "n": 14,
+          "exponent": 0.802802575670329,
+          "intercept_log": -0.7152071294206408,
+          "prefactor": 0.4890907962107146,
+          "r_squared": 0.7969866091623313,
+          "se_exponent": 0.11696474125964439,
+          "ci_low_t": 0.547958296795108,
+          "ci_high_t": 1.05764685454555,
+          "ci_low_boot": 0.6077057580239237,
+          "ci_high_boot": 0.9462190989996053,
+          "loo_exponent_min": 0.7674538357500069,
+          "loo_exponent_max": 0.8287194953732752
+        },
+        "converged_standard_medium": {
+          "n": 8,
+          "exponent": 1.1992584551336607,
+          "intercept_log": -2.3738020077914195,
+          "prefactor": 0.09312598661720016,
+          "r_squared": 0.976301795672465,
+          "se_exponent": 0.07627862215656553,
+          "ci_low_t": 1.0126113905897505,
+          "ci_high_t": 1.385905519677571,
+          "ci_low_boot": 1.0825326884893143,
+          "ci_high_boot": 1.3657893255045814,
+          "loo_exponent_min": 1.1615171096165116,
+          "loo_exponent_max": 1.248962365217767
+        },
+        "converged_rich_medium": {
+          "n": 6,
+          "exponent": 1.8571852496483512,
+          "intercept_log": -7.969363870188835,
+          "prefactor": 0.000345898952558384,
+          "r_squared": 0.9880758840819471,
+          "se_exponent": 0.10201010036973791,
+          "ci_low_t": 1.5739598057960569,
+          "ci_high_t": 2.1404106935006455,
+          "ci_low_boot": 1.5688956577081319,
+          "ci_high_boot": 2.305156028609525,
+          "loo_exponent_min": 1.8009010079666772,
+          "loo_exponent_max": 1.9049177027256028
+        }
+      },
+      "van_loan": {
+        "all_rows": {
+          "n": 4,
+          "exponent": 1.9297900306031135,
+          "intercept_log": -4.882216830145257,
+          "prefactor": 0.007580191391220331,
+          "r_squared": 0.7949215817361399,
+          "se_exponent": 0.6930952080382808,
+          "ci_low_t": -1.052357958239067,
+          "ci_high_t": 4.911938019445294,
+          "ci_low_boot": 0.45276800079954993,
+          "ci_high_boot": 144.22223531060828,
+          "loo_exponent_min": 1.238214070208086,
+          "loo_exponent_max": 2.5799015361028044
+        },
+        "converged_only": {
+          "n": 3,
+          "exponent": 2.5799015361028044,
+          "intercept_log": -7.368962092528532,
+          "prefactor": 0.0006305222633674568,
+          "r_squared": 0.9846022518867691,
+          "se_exponent": 0.32262745640817314,
+          "ci_low_t": -1.5194689785307203,
+          "ci_high_t": 6.679272050736329,
+          "ci_low_boot": 0.45276800079954993,
+          "ci_high_boot": 2.837677191956946,
+          "loo_exponent_min": 0.45276800079954993,
+          "loo_exponent_max": 2.8376771919569452
+        },
+        "converged_standard_medium": {
+          "n": 3,
+          "exponent": 2.5799015361028044,
+          "intercept_log": -7.368962092528532,
+          "prefactor": 0.0006305222633674568,
+          "r_squared": 0.9846022518867691,
+          "se_exponent": 0.32262745640817314,
+          "ci_low_t": -1.5194689785307203,
+          "ci_high_t": 6.679272050736329,
+          "ci_low_boot": 0.45276800079954993,
+          "ci_high_boot": 2.837677191956946,
+          "loo_exponent_min": 0.45276800079954993,
+          "loo_exponent_max": 2.8376771919569452
+        }
+      }
+    },
+    "step_ms_vs_nz_qp": {
+      "implicit_euler": {
+        "all_rows": {
+          "n": 16,
+          "exponent": 0.9983971691452301,
+          "intercept_log": -4.267603216582428,
+          "prefactor": 0.0140153346511235,
+          "r_squared": 0.8339576489501154,
+          "se_exponent": 0.11906298377406299,
+          "ci_low_t": 0.7430324665228463,
+          "ci_high_t": 1.253761871767614,
+          "ci_low_boot": 0.8517387014362853,
+          "ci_high_boot": 1.1748787005838865,
+          "loo_exponent_min": 0.9786072721449949,
+          "loo_exponent_max": 1.039447752458855
+        },
+        "converged_only": {
+          "n": 14,
+          "exponent": 1.0339754057004942,
+          "intercept_log": -4.474927354387192,
+          "prefactor": 0.011391049604235653,
+          "r_squared": 0.9464927746997615,
+          "se_exponent": 0.07096874894255298,
+          "ci_low_t": 0.8793477849990272,
+          "ci_high_t": 1.1886030264019611,
+          "ci_low_boot": 0.9375536043976643,
+          "ci_high_boot": 1.1747037870313495,
+          "loo_exponent_min": 1.0111789802458686,
+          "loo_exponent_max": 1.0715855162216512
+        },
+        "converged_standard_medium": {
+          "n": 8,
+          "exponent": 1.119137542215635,
+          "intercept_log": -4.984901755654542,
+          "prefactor": 0.006840450029985003,
+          "r_squared": 0.9829470818863268,
+          "se_exponent": 0.06017860608197999,
+          "ci_low_t": 0.971885797808253,
+          "ci_high_t": 1.2663892866230173,
+          "ci_low_boot": 1.0238351214546983,
+          "ci_high_boot": 1.246756259366713,
+          "loo_exponent_min": 1.0881560163746566,
+          "loo_exponent_max": 1.1575911560811873
+        },
+        "converged_rich_medium": {
+          "n": 6,
+          "exponent": 1.6375158509803296,
+          "intercept_log": -9.831926752122612,
+          "prefactor": 5.3709172975721125e-05,
+          "r_squared": 0.9936595223446291,
+          "se_exponent": 0.06540300543788496,
+          "ci_low_t": 1.4559279966670893,
+          "ci_high_t": 1.81910370529357,
+          "ci_low_boot": 1.4402310115596513,
+          "ci_high_boot": 1.9060431591583031,
+          "loo_exponent_min": 1.60066465742291,
+          "loo_exponent_max": 1.6694865196573163
+        }
+      },
+      "van_loan": {
+        "all_rows": {
+          "n": 4,
+          "exponent": 1.792017672019471,
+          "intercept_log": -9.02390926048999,
+          "prefactor": 0.00012049416125896126,
+          "r_squared": 0.7979328787904744,
+          "se_exponent": 0.6376640558753849,
+          "ci_low_t": -0.9516293186558673,
+          "ci_high_t": 4.535664662694809,
+          "ci_low_boot": 0.5262212528980253,
+          "ci_high_boot": 141.10732821522163,
+          "loo_exponent_min": 1.1518594500063069,
+          "loo_exponent_max": 2.4030285863832743
+        },
+        "converged_only": {
+          "n": 3,
+          "exponent": 2.4030285863832743,
+          "intercept_log": -12.95382919412839,
+          "prefactor": 2.3671373688165997e-06,
+          "r_squared": 0.9911992400017005,
+          "se_exponent": 0.22643238754004136,
+          "ci_low_t": -0.47406768860134285,
+          "ci_high_t": 5.2801248613678915,
+          "ci_low_boot": 0.5262212528980252,
+          "ci_high_boot": 2.572911260129362,
+          "loo_exponent_min": 0.5262212528980253,
+          "loo_exponent_max": 2.5729112601293616
+        },
+        "converged_standard_medium": {
+          "n": 3,
+          "exponent": 2.4030285863832743,
+          "intercept_log": -12.95382919412839,
+          "prefactor": 2.3671373688165997e-06,
+          "r_squared": 0.9911992400017005,
+          "se_exponent": 0.22643238754004136,
+          "ci_low_t": -0.47406768860134285,
+          "ci_high_t": 5.2801248613678915,
+          "ci_low_boot": 0.5262212528980252,
+          "ci_high_boot": 2.572911260129362,
+          "loo_exponent_min": 0.5262212528980253,
+          "loo_exponent_max": 2.5729112601293616
+        }
+      }
+    },
+    "peak_ram_mb_vs_nv": {
+      "implicit_euler": {
+        "all_rows": {
+          "n": 16,
+          "exponent": 1.0572426938900807,
+          "intercept_log": -3.715627474661429,
+          "prefactor": 0.02434016348651975,
+          "r_squared": 0.9133706528445399,
+          "se_exponent": 0.08702011820341782,
+          "ci_low_t": 0.8706031027863564,
+          "ci_high_t": 1.2438822849938052,
+          "ci_low_boot": 0.8779031323002277,
+          "ci_high_boot": 1.1798905596450906,
+          "loo_exponent_min": 1.024112986602517,
+          "loo_exponent_max": 1.0789605027561455
+        },
+        "converged_only": {
+          "n": 14,
+          "exponent": 1.052956206439984,
+          "intercept_log": -3.751655237775102,
+          "prefactor": 0.023478850594016935,
+          "r_squared": 0.9290376904971617,
+          "se_exponent": 0.08400727351355788,
+          "ci_low_t": 0.8699200811232801,
+          "ci_high_t": 1.2359923317566879,
+          "ci_low_boot": 0.9216542529663992,
+          "ci_high_boot": 1.1622982298538476,
+          "loo_exponent_min": 1.0252437604854432,
+          "loo_exponent_max": 1.071259630567825
+        },
+        "converged_standard_medium": {
+          "n": 8,
+          "exponent": 1.3313425391928855,
+          "intercept_log": -4.915358342140088,
+          "prefactor": 0.007333089666495132,
+          "r_squared": 0.9876212665004348,
+          "se_exponent": 0.06084950836863163,
+          "ci_low_t": 1.1824491560293353,
+          "ci_high_t": 1.4802359223564356,
+          "ci_low_boot": 1.245178971244821,
+          "ci_high_boot": 1.4697085910895165,
+          "loo_exponent_min": 1.3008353434547764,
+          "loo_exponent_max": 1.371972235417983
+        },
+        "converged_rich_medium": {
+          "n": 6,
+          "exponent": 1.8172052835791588,
+          "intercept_log": -9.003765617802934,
+          "prefactor": 0.00012294596380207063,
+          "r_squared": 0.9894822176448128,
+          "se_exponent": 0.09367680892286856,
+          "ci_low_t": 1.5571167659747114,
+          "ci_high_t": 2.077293801183606,
+          "ci_low_boot": 1.5525422836843807,
+          "ci_high_boot": 2.22753692252607,
+          "loo_exponent_min": 1.768213320781145,
+          "loo_exponent_max": 1.8608783415896055
+        }
+      },
+      "van_loan": {
+        "all_rows": {
+          "n": 4,
+          "exponent": 2.1135057343836827,
+          "intercept_log": -7.208205583155934,
+          "prefactor": 0.0007404847022429285,
+          "r_squared": 0.9934518396458459,
+          "se_exponent": 0.12133181005186461,
+          "ci_low_t": 1.5914570906585843,
+          "ci_high_t": 2.635554378108781,
+          "ci_low_boot": 0.7347804232545736,
+          "ci_high_boot": 2.2731256412006347,
+          "loo_exponent_min": 2.0216231337961585,
+          "loo_exponent_max": 2.2699058706859225
+        },
+        "converged_only": {
+          "n": 3,
+          "exponent": 2.1012272596528128,
+          "intercept_log": -7.161239118775621,
+          "prefactor": 0.000776092286635426,
+          "r_squared": 0.9903650850215489,
+          "se_exponent": 0.2072522762804868,
+          "ci_low_t": -0.5321625948052948,
+          "ci_high_t": 4.73461711411092,
+          "ci_low_boot": 0.7347804232545735,
+          "ci_high_boot": 2.266819463243433,
+          "loo_exponent_min": 0.7347804232545736,
+          "loo_exponent_max": 2.2668194632434324
+        },
+        "converged_standard_medium": {
+          "n": 3,
+          "exponent": 2.1012272596528128,
+          "intercept_log": -7.161239118775621,
+          "prefactor": 0.000776092286635426,
+          "r_squared": 0.9903650850215489,
+          "se_exponent": 0.2072522762804868,
+          "ci_low_t": -0.5321625948052948,
+          "ci_high_t": 4.73461711411092,
+          "ci_low_boot": 0.7347804232545735,
+          "ci_high_boot": 2.266819463243433,
+          "loo_exponent_min": 0.7347804232545736,
+          "loo_exponent_max": 2.2668194632434324
+        }
+      }
+    }
+  }
+}

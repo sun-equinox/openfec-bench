@@ -193,7 +193,7 @@ def build_metanetx_smiles_index(session: requests.Session) -> dict[str, str]:
         data = json.loads(s1_map.read_text(encoding="utf-8")).get("metabolite_smiles_map", {})
         for met_id, info in data.items():
             bare = re.sub(r"_[ce]$", "", met_id)
-            index[f"bigg:{bare}"] = info["smiles"]
+            index.setdefault(f"bigg:{bare}", info["smiles"])
 
     idx_file.write_text(json.dumps(index), encoding="utf-8")
     print(f"  [MetaNetX] Indexed {len(index)} xref->SMILES entries.", flush=True)
