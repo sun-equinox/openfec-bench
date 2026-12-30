@@ -1,5 +1,7 @@
 # OpenFEC-Bench Statistical Rigor Analysis (`results/phase3/`)
 
+**Language / 语言**: **English** | [简体中文](STATISTICAL_ANALYSIS.zh-CN.md)
+
 > **Methodology**: Computed deterministically (`seed=42`, `n_boot=10,000`, Wilson 95% CIs, paired Wilcoxon signed-rank / Mann-Whitney U tests, Cliff's delta / rank-biserial effect sizes, Benjamini-Hochberg FDR) over the `v0.2.0` regenerated CSVs in `results/phase3/` (`ode_space='log'`, fixed `-diag(bc)` Jacobian & MPC horizon indexing, NADH-patched CatPred inputs, and genuine `e_coli_core` IPOPT NLP).
 
 ## 1. Benchmark Run Inventory & Overlap Audit

@@ -1,5 +1,7 @@
 # External Data Provenance and Licensing
 
+**Language / 语言**: **English** | [简体中文](README.zh-CN.md)
+
 The files in `data/external/` are compact, normalized tables built by `scripts/fetch_external_benchmarks.py` and `scripts/build_external_tables.py` from published datasets and models.
 
 **Licensing boundary**: The repository's root `LICENSE` (All Rights Reserved — non-commercial academic evaluation only) applies exclusively to original OpenFEC-Bench code, benchmark configurations, and generated benchmark outputs. All third-party datasets, metabolic models, and kinetic tables listed below remain the property of their respective authors and are governed by their original licenses (e.g., CC BY 4.0 for *PLOS Computational Biology*, *eLife*, *Nature Communications*, *Microbial Cell Factories*, *Science Advances*, and *Nucleic Acids Research* open-access articles, or repository-specific open-source licenses such as MIT/Apache-2.0/GPL for upstream GitHub bundles). Please verify upstream terms and cite the original publications directly when using these tables.

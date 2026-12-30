@@ -1,5 +1,7 @@
 # OpenFEC-Bench
 
+**Language / 语言**: **English** | [简体中文](README.zh-CN.md)
+
 Status: `v0.2.0`, under active development and ongoing validation (regenerated full benchmark suite with fixed Jacobian/MPC, log-space ODE, genuine `e_coli_core` COBRA-k IPOPT NLP, and NADH-patched CatPred inputs). Interfaces, schemas, and results may continue to change. Provisional license: All Rights Reserved (see [LICENSE](LICENSE)); a more permissive open-source license is planned once the project matures.
 
 OpenFEC-Bench extends Flux Exponent Control (FEC; Xiao, Li & Doyle, ACC 2023) from small hand-built networks to COBRApy / BiGG genome-scale metabolic models. It provides:
@@ -73,7 +75,7 @@ Run counts (`v0.2.0`): `53,627` unique Phase 3 structured sweep rows (`5,600` un
 - Dual-track convergence reaches 98.1%–100.0% on 12/14 species (`iNF517` 86.9%, `iSB619` 2.5%). On `iSB619`, larger ATPM shocks (`shock_frac >= 0.08`) physically deplete `f6p_c` in finite time under constant-drain `Sw @ w` (`PFK` flux 846), so integration aborts reflect physical infeasibility rather than solver failure.
 - Wet-lab anchoring (Ishii, Yao, Millard) covers *E. coli* only. No experimental validation exists for the other 13 species yet; a curated multi-species validation blueprint (*S. cerevisiae*, *B. subtilis*, *P. putida*, human RBC) is in [docs/LITERATURE_AND_BENCHMARK_GROUNDING.md](docs/LITERATURE_AND_BENCHMARK_GROUNDING.md).
 - Five-way comparisons vary K_m elasticity with `u_max` fixed across small deterministic groups (`n = 25` pooled: 15 `e_coli_core`, 10 `iML1515`; 1,050 `catpred_uq`). Model-stratified 95% bootstrap CIs and BH-FDR tests are in [docs/STATISTICAL_ANALYSIS.md](docs/STATISTICAL_ANALYSIS.md).
-- Cross-species effort ratios (`GotEnzymes2 / topology`, matched converged pairs) are `0.495 [0.372, 0.684]` for `iMM904` and `0.711 [0.580, 0.872]` for `iAB_RBC_283`, while bacterial models vary in both directions (`0.595`–`1.096`). A species-level Eukaryota vs Bacteria Mann-Whitney U test gives `p = 0.0606` (`n_Euk = 2`, underpowered), so domain-level separation is not established.
+- Cross-species effort ratios (`GotEnzymes2 / topology`, matched converged pairs) are `0.495 [0.372, 0.684]` for `iMM904` and `0.711 [0.580, 0.872]` for `iAB_RBC_283`, while bacterial models vary in both directions (`0.595`–`1.095`). A species-level Eukaryota vs Bacteria Mann-Whitney U test gives `p = 0.0606` (`n_Euk = 2`, underpowered), so domain-level separation is not established.
 - Biochemical QA ([docs/BIOCHEM_QA_AUDIT.md](docs/BIOCHEM_QA_AUDIT.md)): the `v0.1.0-alpha` `nadh_c` redox bug and Yeast9 `substrate_bare="s"` collapse have been fixed in `track2/`, inputs regenerated, and CatPred predictions patched (`7+7` Track 2 + `156+146` OpenBiGG delta). One audited `GotEnzymes2` `kcat` outlier (`STM_v1_0` `TKT2` `104,000 s^-1`, unused in $K_m$-only sweeps) is guarded via opt-in `--max-kcat-s1`.
 - This is not an enzyme-parameter leaderboard; CatPred, GotEnzymes2 and iCH360 are used as inputs only.
 

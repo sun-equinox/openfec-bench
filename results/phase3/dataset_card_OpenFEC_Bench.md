@@ -1,4 +1,4 @@
-﻿---
+---
 license: other
 license_name: all-rights-reserved-academic-eval
 license_link: LICENSE
@@ -18,6 +18,8 @@ version: 0.2.0
 ---
 
 # OpenFEC-Bench (`v0.2.0`)
+
+**Language / 语言**: **English** | [简体中文](dataset_card_OpenFEC_Bench.zh-CN.md)
 
 Status: `v0.2.0`, under active development and ongoing validation (regenerated full benchmark suite with `ode_space="log"`, fixed `-diag(bc)` Jacobian & MPC horizon indexing, genuine `e_coli_core` IPOPT NLP, and NADH-patched CatPred inputs). File schemas and results may continue to evolve; provisional license is All Rights Reserved pending a more permissive license once matured.
 

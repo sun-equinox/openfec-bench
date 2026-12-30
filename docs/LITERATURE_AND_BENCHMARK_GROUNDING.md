@@ -1,5 +1,7 @@
 # Literature Grounding, Citation Audit, and Multi-Species Validation Roadmap
 
+**Language / 语言**: **English** | [简体中文](LITERATURE_AND_BENCHMARK_GROUNDING.zh-CN.md)
+
 This document provides the primary bibliographic verification for all upstream methods, solvers, metabolic models, and experimental datasets used in OpenFEC-Bench (`v0.1.0-alpha`), positions OpenFEC-Bench relative to 2023–2026 enzyme-constrained and kinetic metabolic modeling benchmarks, and defines a curated, literature-grounded experimental validation blueprint to expand wet-lab anchoring beyond *Escherichia coli* in `v0.2`.
 
 > **Bibliographic Database Provenance & Terms Notice**: All DOIs, PMIDs, PMCIDs, author rosters, journal metadata, and publication years below were verified directly via the installed `science` plugin database wrappers (`pubmed-database` / NCBI E-utilities, `literature-search-europepmc`, `literature-search-openalex`, and `literature-search-arxiv`). Users reusing retrieved metadata or full-text articles should review the upstream database terms and individual article licenses:

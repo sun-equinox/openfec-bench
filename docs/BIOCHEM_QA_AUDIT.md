@@ -1,5 +1,7 @@
 # OpenFEC-Bench Biochemical Data Integrity Audit
 
+**Language / 语言**: **English** | [简体中文](BIOCHEM_QA_AUDIT.zh-CN.md)
+
 > **Audit Date (UTC):** 2026-12-29  
 > **Machine-Readable Report:** [`results/biochem_qa_report.json`](../results/biochem_qa_report.json)  
 > **Reusable QA Module & CLI:** [`openfec/biochem_qa.py`](../openfec/biochem_qa.py), [`scripts/audit_biochem_data.py`](../scripts/audit_biochem_data.py)  

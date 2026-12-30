@@ -1,0 +1,36 @@
+# 外部数据来源与许可说明
+
+**Language / 语言**: [English](README.md) | **简体中文**
+
+`data/external/` 目录中的文件是由 `scripts/fetch_external_benchmarks.py` 与 `scripts/build_external_tables.py` 基于公开发表数据集和模型构建的精简标准化数据表。
+
+**许可边界**：仓库根目录下的英文原版 [LICENSE](../LICENSE)（临时许可：保留所有权利 / All Rights Reserved，仅限非商业学术查看与评估）仅适用于 OpenFEC-Bench 原创代码、基准测试配置及生成的基准输出。以下列出的所有第三方数据集、代谢模型与动力学数据表仍归其原作者所有，并受其各自原始许可协议约束（例如开放获取期刊文章通常为 CC BY 4.0，上游 GitHub 仓库通常为 MIT / Apache-2.0 / GPL 等）。使用这些数据表时，请核实上游条款并直接引用原始文献。
+
+## 文件清单
+
+| 文件（`data/external/`） | 上游来源 | 在 OpenFEC-Bench 中的用途 |
+|---|---|---|
+| `metabolite_conc_curated.csv` | Park et al. (2016), *Nature Chemical Biology* 12(7):482–489 (`10.1038/nchembio.2077`, PMID `27159581`); Bennett et al. (2009), *Nature Chemical Biology* 5(8):593–599 (`10.1038/nchembio.186`, PMID `19561621`) | 257 条整理后的胞内代谢物浓度（`ecoli`: 119、`mammalian`: 74、`yeast`: 64）及动态域中位数回退值（`0.188`、`0.277`、`0.307 mM`），用于计算米氏弹性系数（Michaelis-Menten elasticity）$\varepsilon = 1 / (1 + x / K_m)$。 |
+| `ich360_model.json`, `ich360_curated_kinetics.csv` | Corrao et al. (2025), *PLOS Computational Biology* 21(10):e1013564 (`10.1371/journal.pcbi.1013564`, PMID `41082574`); 上游仓库 `marco-corrao/iCH360` | 整理的 `iCH360` *E. coli* 核心/生物合成网络及 1,293 条动力学数据行（336 条带文献引用的 $K_m$；中位 $k_{\text{cat}} = 19.991\text{ s}^{-1}$，中位 $K_m = 0.30\text{ mM}$），用于五路动力学敏感性对比与湿实验通量锚定。 |
+| `ich360_cobrak_model.json`, `ich360_variability_dict.json` | Bekiaris & Klamt (2026), *Science Advances* 12(4):eaeb3022 (`10.1126/sciadv.aeb3022`, PMID `41564185`); 上游仓库 `klamt-lab/COBRA-k` | 预计算的可变性边界与热力学/酶约束 `COBRA-k` 模型，用于 126 点 `iCH360` LP/NLP 对比（`optimal_kappa_gamma`）。 |
+| `gotenzymes2_bigg_kinetics.csv` | Lyu et al. (2026), *Nucleic Acids Research* 54(D1):D583–D592 (`10.1093/nar/gkaf1053`, PMID `41171142`); 初代 GotEnzymes: Li et al. (2023), *NAR* 51(D1):D583–D586 (`10.1093/nar/gkac831`, PMID `36169223`); 通过 MetaNetX 映射至 BiGG (`10.1093/nar/gkaf1286`, PMID `41296556`) | 覆盖全部 14 个 BiGG 模型的 22,550 条跨物种 $K_m$ 估计值（基因相关反应覆盖率 `42.2%`–`80.0%`），用于双轨基准测试（`phase3_cross_species_dual.csv`）和五路对比。 |
+| `exp_validation_ecoli.csv` | Ishii et al. (2007), *Science* 316(5824):593–597 (`10.1126/science.1132067`, PMID `17379776`); Yao et al. (2011), *Microbial Cell Factories* 10:67 (`10.1186/1475-2859-10-67`, PMID `21831320`); Millard et al. (2021), *eLife* 10:e63661 (`10.7554/eLife.63661`, PMID `33720011`); 规整表获取自 `biosustain/EcoliKineticBenchmark` 与 `MetaSys-LISBP/acetate_regulation` | 305 条标准化 *E. coli* 观测值（`Yao2011`: 144、`Millard2021`: 114、`Ishii2007`: 47），涵盖稳态中心碳代谢通量、BW25113 恒化器生长/溢流代谢（$D=0.2$–$0.7\text{ h}^{-1}$）及乙酸盐切换机制（`1/10/30 mM`），供 `scripts/validate_exp_ecoli.py` 使用。 |
+| `proteome_ecoli_schmidt.csv` | Schmidt et al. (2016), *Nature Biotechnology* 34(1):104–110 (`10.1038/nbt.3418`, PMID `26641532`); 经 `klamt-lab/COBRA-k` 外部资源格式化 | 3,878 条定量 *E. coli* 蛋白质组数据（MG1655 葡萄糖条件下总酶池 `0.2777 g/gDW`），保留用于蛋白质组分配校准及未来联合 $k_{\text{cat}}$ 耦合。 |
+| `external_coverage_report.json` | 由 `scripts/build_external_tables.py` 生成 | 汇总代谢物/反应 ID 映射覆盖率、弹性系数偏移（`1 mM` vs 实测浓度）以及上述标准化数据表之间的动力学来源相关性。 |
+
+> **范围说明**：`scripts/fetch_external_benchmarks.py` 还会将 `biosustain/EcoliKineticBenchmark` 中另外三张规整 *E. coli* 表（`long2019_tidy.csv`、`nicolas2007_tidy.csv`、`usui2012_tidy.csv`）缓存至 gitignore 忽略的 `data/cache/external/` 目录；目前仅 `Ishii2007`、`Yao2011` 和 `Millard2021` 被标准化至 `data/external/exp_validation_ecoli.csv` 并由 `scripts/validate_exp_ecoli.py` 评估。
+
+## 上游参考文献（已核验）
+
+以下所有书目记录均已通过 PubMed、Europe PMC 和 OpenAlex 核验（另见 [docs/LITERATURE_AND_BENCHMARK_GROUNDING.zh-CN.md](../docs/LITERATURE_AND_BENCHMARK_GROUNDING.zh-CN.md)）。
+
+- **Park, J. O., Rubin, S. A., Xu, Y.-F., Amador-Noguez, D., Fan, J., Shlomi, T., & Rabinowitz, J. D.** (2016). *Metabolite concentrations, fluxes and free energies imply efficient enzyme usage*. Nature Chemical Biology, 12(7):482–489. DOI: [10.1038/nchembio.2077](https://doi.org/10.1038/nchembio.2077) | PMID: [27159581](https://pubmed.ncbi.nlm.nih.gov/27159581/).
+- **Bennett, B. D., Kimball, E. H., Gao, M., Osterhout, R., Van Dien, S. J., & Rabinowitz, J. D.** (2009). *Absolute metabolite concentrations and implied enzyme active site occupancy in Escherichia coli*. Nature Chemical Biology, 5(8):593–599. DOI: [10.1038/nchembio.186](https://doi.org/10.1038/nchembio.186) | PMID: [19561621](https://pubmed.ncbi.nlm.nih.gov/19561621/).
+- **Corrao, M., He, H., Liebermeister, W., Noor, E., & Bar-Even, A.** (2025). *A compact model of Escherichia coli core and biosynthetic metabolism*. PLOS Computational Biology, 21(10):e1013564. DOI: [10.1371/journal.pcbi.1013564](https://doi.org/10.1371/journal.pcbi.1013564) | PMID: [41082574](https://pubmed.ncbi.nlm.nih.gov/41082574/) | PMCID: `PMC12533975`.
+- **Bekiaris, P. S., & Klamt, S.** (2026). *COBRA-k: A powerful framework bridging constraint-based and kinetic metabolic modeling*. Science Advances, 12(4):eaeb3022. DOI: [10.1126/sciadv.aeb3022](https://doi.org/10.1126/sciadv.aeb3022) | PMID: [41564185](https://pubmed.ncbi.nlm.nih.gov/41564185/) | PMCID: `PMC12822651`.
+- **Lyu, B., Wu, K., Huang, Y., Anton, M., Li, X., Viknander, S., et al.** (2026). *GotEnzymes2: expanding coverage of enzyme kinetics and thermal properties*. Nucleic Acids Research, 54(D1):D583–D592. DOI: [10.1093/nar/gkaf1053](https://doi.org/10.1093/nar/gkaf1053) | PMID: [41171142](https://pubmed.ncbi.nlm.nih.gov/41171142/) | PMCID: `PMC12807647`. （原始数据库：**Li, F., Chen, Y., Anton, M., & Nielsen, J.** (2023). *GotEnzymes: an extensive database of enzyme parameter predictions*. Nucleic Acids Research, 51(D1):D583–D586. DOI: [10.1093/nar/gkac831](https://doi.org/10.1093/nar/gkac831) | PMID: [36169223](https://pubmed.ncbi.nlm.nih.gov/36169223/).）
+- **Moretti, S., Niknejad, A., Pagni, M., & Mehl, F.** (2026). *MetaNetX: a bridge between metabolic resources for enhanced curation and multi-omics data harmonization*. Nucleic Acids Research, 54(D1):D617–D622. DOI: [10.1093/nar/gkaf1286](https://doi.org/10.1093/nar/gkaf1286) | PMID: [41296556](https://pubmed.ncbi.nlm.nih.gov/41296556/).
+- **Ishii, N., Nakahigashi, K., Baba, T., Robert, M., Soga, T., et al.** (2007). *Multiple high-throughput analyses monitor the response of E. coli to perturbations*. Science, 316(5824):593–597. DOI: [10.1126/science.1132067](https://doi.org/10.1126/science.1132067) | PMID: [17379776](https://pubmed.ncbi.nlm.nih.gov/17379776/).
+- **Yao, R., Hirose, Y., Sarkar, D., Nakahigashi, K., Ye, Q., & Shimizu, K.** (2011). *Catabolic regulation analysis of Escherichia coli and its crp, mlc, mgsA, pgi and ptsG mutants*. Microbial Cell Factories, 10:67. DOI: [10.1186/1475-2859-10-67](https://doi.org/10.1186/1475-2859-10-67) | PMID: [21831320](https://pubmed.ncbi.nlm.nih.gov/21831320/).
+- **Millard, P., Enjalbert, B., Uttenweiler-Joseph, S., Portais, J.-C., & Létisse, F.** (2021). *Control and regulation of acetate overflow in Escherichia coli*. eLife, 10:e63661. DOI: [10.7554/eLife.63661](https://doi.org/10.7554/eLife.63661) | PMID: [33720011](https://pubmed.ncbi.nlm.nih.gov/33720011/).
+- **Schmidt, A., Kochanowski, K., Vedelaar, S., Ahrné, E., Volkmer, B., et al.** (2016). *The quantitative and condition-dependent Escherichia coli proteome*. Nature Biotechnology, 34(1):104–110. DOI: [10.1038/nbt.3418](https://doi.org/10.1038/nbt.3418) | PMID: [26641532](https://pubmed.ncbi.nlm.nih.gov/26641532/).

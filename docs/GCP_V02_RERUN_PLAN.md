@@ -1,5 +1,7 @@
 # OpenFEC-Bench v0.2 Tier B + P2 GCP Rerun Runbook
 
+**Language / 语言**: **English** | [简体中文](GCP_V02_RERUN_PLAN.zh-CN.md)
+
 Operational runbook for refreshing the full **OpenFEC-Bench v0.2** benchmark on a temporary Google Cloud Platform (GCP) compute VM after the `core.py` Jacobian/MPC fixes (`e68be28`), log-space ODE option (`ode_space="log"`), Track 2 `nadh` CatPred delta patch, and P2 true nonlinear `COBRA-k` IPOPT NLP support for `e_coli_core`.
 
 > **Safety & Budget Policy**

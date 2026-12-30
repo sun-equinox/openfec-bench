@@ -357,6 +357,8 @@ def render_markdown(summary: dict[str, Any]) -> str:
     lines: list[str] = [
         "# OpenFEC-Bench Statistical Rigor Analysis (`results/phase3/`)",
         "",
+        "**Language / 语言**: **English** | [简体中文](STATISTICAL_ANALYSIS.zh-CN.md)",
+        "",
         "> **Methodology**: Computed deterministically (`seed=42`, `n_boot=10,000`, Wilson 95% CIs, paired Wilcoxon signed-rank / Mann-Whitney U tests, Cliff's delta / rank-biserial effect sizes, Benjamini-Hochberg FDR) over the `v0.2.0` regenerated CSVs in `results/phase3/` (`ode_space='log'`, fixed `-diag(bc)` Jacobian & MPC horizon indexing, NADH-patched CatPred inputs, and genuine `e_coli_core` IPOPT NLP).",
         "",
         "## 1. Benchmark Run Inventory & Overlap Audit",
@@ -479,11 +481,140 @@ def render_markdown(summary: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_markdown_zh(summary: dict[str, Any]) -> str:
+    """Render concise publication-grade Simplified Chinese statistical analysis report."""
+    inv = summary["inventory"]
+    lines: list[str] = [
+        "# OpenFEC-Bench 统计严谨性分析（`results/phase3/`）",
+        "",
+        "**Language / 语言**: [English](STATISTICAL_ANALYSIS.md) | **简体中文**",
+        "",
+        "> **方法学**：基于 `v0.2.0` 重新生成的 `results/phase3/` CSV 文件（`ode_space='log'`，已修复 `-diag(bc)` Jacobian 与 MPC 预测时域索引，包含 NADH 修补后的 CatPred 输入及真正的 `e_coli_core` IPOPT NLP），采用确定性计算（`seed=42`、`n_boot=10,000`、Wilson 95% 置信区间、配对 Wilcoxon 符号秩检验 / Mann-Whitney U 检验、Cliff's delta / 秩二列相关效应量、Benjamini-Hochberg FDR 校正）。",
+        "",
+        "## 1. 基准运行清单与重叠审计",
+        "",
+        f"- 唯一的 Phase 3 扫描行数：**{inv['unique_phase3_sweep_rows']:,}**（`phase3_scalability.csv` 另包含 {inv['scalability_rows']} 条计时行）。",
+        f"- Track 2 五路 Pareto 行数：**{inv['track2_fiveway_rows']:,}** -> 唯一基准运行总数：**{inv['total_unique_benchmark_runs']:,}**。",
+        f"- 重叠审计：`phase3_cobrak_threeway.csv`（{inv['cobrak_threeway_overlap_rows']} 行）同时出现在 `phase3_summary.json` 与 `phase3_stage2_summary.json` 中；直接相加两个 JSON 的总数会重复计算这 {inv['cobrak_threeway_overlap_rows']} 行。",
+        "",
+        "## 2. 五路动力学敏感性对比（`phase3_fiveway_closedloop.csv`, n=1,175）",
+        "",
+        "由于 `phase3_fiveway_closedloop.csv` 合并了控制代价量级相差约 30 倍的两个网络（`e_coli_core`：确定性模式每组 n=15，UQ 750；`iML1515`：确定性模式每组 n=10，UQ 300），下文同时报告**汇总（`pooled`）**与**按模型分层**的结果（仅统计收敛样本；全部样本统计量见 `results/phase3/statistical_rigor_summary.json`）。确定性模式之间的比较均基于相同 `(model, R_scale)` 网格上的**配对收敛样本**。",
+        "",
+    ]
+
+    for stratum in ("pooled", "e_coli_core", "iML1515"):
+        st = summary["fiveway_kinetics"]["strata"][stratum]["converged_only"]
+        lines.append(f"### 2.{('pooled','e_coli_core','iML1515').index(stratum)+1} 分层：`{stratum}`（仅收敛样本）")
+        lines.append("")
+        lines.append("| 动力学来源 | n (收敛/总数) | 收敛率 [95% Wilson CI] | 中位控制代价 [95% Boot CI] | 中位 ATP 下冲幅度 [95% Boot CI] |")
+        lines.append("|---|---:|---:|---:|---:|")
+        for src, sdata in st["summaries"].items():
+            c = sdata["convergence"]
+            ef = sdata["control_effort"]
+            un = sdata["atp_undershoot"]
+            lines.append(
+                f"| `{src}` | {c['k']}/{c['n']} | {100*c['rate']:.1f}% [{100*c['ci_low']:.1f}%, {100*c['ci_high']:.1f}%] | "
+                f"{_fmt(ef['estimate'])} [{_fmt(ef['ci_low'])}, {_fmt(ef['ci_high'])}] | "
+                f"{_fmt(un['estimate'])} [{_fmt(un['ci_low'])}, {_fmt(un['ci_high'])}] |"
+            )
+        lines.append("")
+        lines.append("| 与 `ich360_exp_ref` 对比 | 检验方法 | 控制代价比例 [95% Boot CI] | p 值 (BH q 值) | 效应量 (r_rb / delta) | FDR<0.05 |")
+        lines.append("|---|---|---:|---:|---:|:---:|")
+        for comp in st["comparisons_vs_ref"]:
+            et = comp["control_effort_test"]
+            er = comp["control_effort_ratio"]
+            eff_sz = et.get("rank_biserial", et.get("cliffs_delta"))
+            sig = "是" if et["significant_fdr05"] else "否"
+            lines.append(
+                f"| `{comp['source']}` | {comp['test_type']} | "
+                f"{_fmt(er['ratio'], 3)} [{_fmt(er['ci_low'], 3)}, {_fmt(er['ci_high'], 3)}] | "
+                f"{_fmt_p(et['p_value'])} ({_fmt_p(et['q_value_bh'])}) | {_fmt(eff_sz, 3)} | {sig} |"
+            )
+        lines.append("")
+
+    csd = summary["cross_species_dual"]
+    oc = csd["overall_convergence"]
+    by_id = {sp["model_id"]: sp for sp in csd["species"]}
+    r_imm = by_id.get("iMM904", {}).get("effort_ratio_matched_paired", {}).get("ratio")
+    r_rbc = by_id.get("iAB_RBC_283", {}).get("effort_ratio_matched_paired", {}).get("ratio")
+    bact_vals = [
+        sp["effort_ratio_matched_paired"]["ratio"]
+        for sp in csd["species"]
+        if sp["domain"] == "Bacteria" and np.isfinite(sp["effort_ratio_matched_paired"]["ratio"])
+    ]
+    bact_lo, bact_hi = (min(bact_vals), max(bact_vals)) if bact_vals else (float("nan"), float("nan"))
+    lines.extend([
+        f"## 3. 14 物种双轨基准测试（`phase3_cross_species_dual.csv`, n={csd['n_total']:,}）",
+        "",
+        f"- 总体收敛率：**{100*oc['rate']:.2f}%**（{oc['k']}/{oc['n']}，95% Wilson CI [{100*oc['ci_low']:.2f}%, {100*oc['ci_high']:.2f}%]）。",
+        f"- 真核生物 vs 细菌物种级控制代价比例 Mann-Whitney U 检验（`n_Euk=2`，可检验细菌 `n_Bact={len(bact_vals)}`；`iSB619` 因无配对收敛样本被排除）：`p = {_fmt_p(csd['eukaryota_vs_bacteria_effort_ratio_mwu']['p_value'])}`，Cliff's delta = `{_fmt(csd['eukaryota_vs_bacteria_effort_ratio_mwu']['cliffs_delta'], 3)}`。尽管两个真核生物 GEM（`iMM904` {_fmt(r_imm, 3)}、`iAB_RBC_283` {_fmt(r_rbc, 3)}）处于分布低端，但该检验统计效能不足（`n_Euk=2`），且细菌模型比例同时跨越 `< 1` 与 `> 1`（`{_fmt(bact_lo, 3)}`–`{_fmt(bact_hi, 3)}`），因此域间（domain-level）泛化结论仍属初步。",
+        "",
+        "| 模型 | 域（Domain） | 收敛率 [95% Wilson CI] | 配对 n | 控制代价比例 (GE2/Top) [95% Boot CI] | Wilcoxon p (BH q) | r_rb | FDR<0.05 |",
+        "|---|---|---:|---:|---:|---:|---:|:---:|",
+    ])
+    for sp in csd["species"]:
+        c = sp["convergence_all"]
+        pr = sp["effort_ratio_matched_paired"]
+        wt = sp["effort_wilcoxon_paired"]
+        sig = "是" if wt["significant_fdr05"] else "否"
+        lines.append(
+            f"| `{sp['model_id']}` | {sp['domain']} | {100*c['rate']:.1f}% [{100*c['ci_low']:.1f}%, {100*c['ci_high']:.1f}%] | "
+            f"{sp['n_matched_both_converged']} | {_fmt(pr['ratio'], 3)} [{_fmt(pr['ci_low'], 3)}, {_fmt(pr['ci_high'], 3)}] | "
+            f"{_fmt_p(wt['p_value'])} ({_fmt_p(wt['q_value_bh'])}) | {_fmt(wt['rank_biserial'], 3)} | {sig} |"
+        )
+    lines.append("")
+
+    ck = summary["cobrak"]
+    ich, ec = ck["ich360"], ck["e_coli_core_threeway"]
+    nr = ich["nlp_vs_lp_mean_ratio"]
+    lines.extend([
+        "## 4. 稳态与闭环动力学对比（`COBRA-k` 与 `FEC-MPC`）",
+        "",
+        f"- **`iCH360`（`phase3_cobrak_ich360.csv`, n={ich['n_rows']}）**：`{ich['n_nlp_optimal']}/{ich['n_rows']}` 达到 `optimal_kappa_gamma`。NLP/LP 平均生物量比例 = **{_fmt(nr['ratio'], 4)}**（95% 配对 bootstrap CI [{_fmt(nr['ci_low'], 4)}, {_fmt(nr['ci_high'], 4)}]，变化 **{_fmt(nr['pct_change'], 2)}%**；Wilcoxon `p = {_fmt_p(ich['nlp_vs_lp_wilcoxon']['p_value'])}`，`r_rb = {_fmt(ich['nlp_vs_lp_wilcoxon']['rank_biserial'], 3)}`）。FEC 收敛率 = **{100*ich['fec_convergence']['rate']:.2f}%** [95% Wilson CI {100*ich['fec_convergence']['ci_low']:.2f}%, {100*ich['fec_convergence']['ci_high']:.2f}%]。低氧 vs 高氧（`<=12` vs `>12`）FEC 控制代价比例 = **{_fmt(ich['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x**（MWU `p = {_fmt_p(ich['fec_effort_low_vs_high_o2_mwu']['p_value'])}`，Cliff's delta = `{_fmt(ich['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`）。",
+        f"- **`e_coli_core`（`phase3_cobrak_threeway.csv`, n={ec['n_rows']}）**：`{ec.get('n_nlp_optimal', 0)}/{ec['n_rows']}` 达到 `optimal_kappa_gamma`（`{ec['n_nlp_failed_lp_fallback']}/{ec['n_rows']}` 回退至 LP；`max|LP - pFBA| = {ec['max_abs_lp_minus_pfba']:.2e}`）。FEC 收敛率 = **{100*ec['fec_convergence']['rate']:.2f}%** [95% Wilson CI {100*ec['fec_convergence']['ci_low']:.2f}%, {100*ec['fec_convergence']['ci_high']:.2f}%]。低氧 vs 高氧 FEC 控制代价比例 = **{_fmt(ec['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x**（MWU `p = {_fmt_p(ec['fec_effort_low_vs_high_o2_mwu']['p_value'])}`，Cliff's delta = `{_fmt(ec['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`）。",
+        "",
+        f"## 5. 可扩展性幂律敏感性分析（`phase3_scalability.csv`, n={summary['scalability']['n_rows']}）",
+        "",
+        "| 方法 | 子集（相对于 `nv`） | n | 指数 `b` | R^2 | 95% Student-t CI | 95% Boot CI | LOO 范围 |",
+        "|---|---|---:|---:|---:|---|---|---|",
+    ])
+    for meth, subs in summary["scalability"]["step_ms_vs_nv"].items():
+        for sub_name, fit in subs.items():
+            lines.append(
+                f"| `{meth}` | `{sub_name}` | {fit['n']} | {_fmt(fit['exponent'], 3)} | {_fmt(fit['r_squared'], 3)} | "
+                f"[{_fmt(fit['ci_low_t'], 2)}, {_fmt(fit['ci_high_t'], 2)}] | "
+                f"[{_fmt(fit['ci_low_boot'], 2)}, {_fmt(fit['ci_high_boot'], 2)}] | "
+                f"[{_fmt(fit['loo_exponent_min'], 2)}, {_fmt(fit['loo_exponent_max'], 2)}] |"
+            )
+    ie_nz = summary["scalability"]["step_ms_vs_nz_qp"].get("implicit_euler", {}).get("converged_only", {})
+    lines.extend([
+        "",
+        f"注：富营养培养基模型（`nv >= 485`）采用比标准培养基模型（`N = 5`、`dt = 0.05`、`T = 0.25`）更短的 MPC 预测时域（`N = 3`、`dt = 0.1`、`T = 0.3`），因此会混淆 `avg_step_ms` 对 `nv` 的标度关系。改用 QP 决策变量维度 `nz_qp` 进行拟合可消除该混淆（收敛的 `implicit_euler` 子集 `R^2 = {_fmt(ie_nz.get('r_squared'), 3)}`，`b = {_fmt(ie_nz.get('exponent'), 3)}`，呈近似线性 `O(nz_qp)` 扩展）：",
+        "",
+        "| 指标 | 方法 | 子集 | n | 指数 `b` | R^2 | 95% Student-t CI | LOO 范围 |",
+        "|---|---|---|---:|---:|---:|---|---|",
+    ])
+    for metric_key, metric_label in [("step_ms_vs_nz_qp", "avg_step_ms vs nz_qp"), ("peak_ram_mb_vs_nv", "peak_ram_mb vs nv")]:
+        for meth, subs in summary["scalability"][metric_key].items():
+            for sub_name in ("all_rows", "converged_only", "converged_standard_medium"):
+                if sub_name in subs:
+                    fit = subs[sub_name]
+                    lines.append(
+                        f"| {metric_label} | `{meth}` | `{sub_name}` | {fit['n']} | {_fmt(fit['exponent'], 3)} | {_fmt(fit['r_squared'], 3)} | "
+                        f"[{_fmt(fit['ci_low_t'], 2)}, {_fmt(fit['ci_high_t'], 2)}] | "
+                        f"[{_fmt(fit['loo_exponent_min'], 2)}, {_fmt(fit['loo_exponent_max'], 2)}] |"
+                    )
+    lines.append("")
+    return "\n".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compute Phase 3 statistical rigor summary and report.")
     parser.add_argument("--phase3-dir", type=Path, default=ROOT / "results" / "phase3")
     parser.add_argument("--json-out", type=Path, default=ROOT / "results" / "phase3" / "statistical_rigor_summary.json")
     parser.add_argument("--md-out", type=Path, default=ROOT / "docs" / "STATISTICAL_ANALYSIS.md")
+    parser.add_argument("--md-zh-out", type=Path, default=ROOT / "docs" / "STATISTICAL_ANALYSIS.zh-CN.md")
     parser.add_argument("--n-boot", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
@@ -508,7 +639,9 @@ def main() -> None:
     args.json_out.write_text(json.dumps(_sanitize_json(summary), indent=2) + "\n", encoding="utf-8")
     args.md_out.parent.mkdir(parents=True, exist_ok=True)
     args.md_out.write_text(render_markdown(summary), encoding="utf-8")
-    print(f"Wrote {args.json_out} and {args.md_out}")
+    args.md_zh_out.parent.mkdir(parents=True, exist_ok=True)
+    args.md_zh_out.write_text(render_markdown_zh(summary), encoding="utf-8")
+    print(f"Wrote {args.json_out}, {args.md_out}, and {args.md_zh_out}")
 
 
 if __name__ == "__main__":
