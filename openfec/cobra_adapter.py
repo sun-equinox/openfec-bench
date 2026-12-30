@@ -42,12 +42,51 @@ DEFAULT_TRACKED_REACTIONS = (
 )
 
 
+_GUROBI_USABLE_CACHE: bool | None = None
+
+
+def _is_gurobi_solver(obj: Any) -> bool:
+    """Return True if ``obj`` is a COBRApy/optlang Gurobi solver or interface."""
+    if obj is None:
+        return False
+    iface = getattr(obj, "interface", obj)
+    desc = f"{getattr(iface, '__name__', '')} {iface!r}".lower()
+    return "gurobi" in desc
+
+
+def _is_gurobi_usable() -> bool:
+    """Probe once per process whether optlang's Gurobi interface has an unrestricted license.
+
+    Pip-installed ``gurobipy`` (e.g. pulled in by ``cobrak``) ships without a full license
+    and either raises ``GurobiError`` immediately or fails with a size-limited license error
+    above 2,000 variables/constraints. Probing a trivial 2,005-variable LP detects both
+    conditions before any COBRApy ``.copy()`` or ``pfba()`` call.
+    """
+    global _GUROBI_USABLE_CACHE
+    if _GUROBI_USABLE_CACHE is not None:
+        return _GUROBI_USABLE_CACHE
+    try:
+        from optlang import gurobi_interface
+
+        prob = gurobi_interface.Model(name="_openfec_gurobi_probe")
+        prob.configuration.verbosity = 0
+        vars_ = [gurobi_interface.Variable(f"x{i}", lb=0.0, ub=1.0) for i in range(2005)]
+        prob.add(vars_)
+        prob.objective = gurobi_interface.Objective(vars_[0], direction="max")
+        status = prob.optimize()
+        _GUROBI_USABLE_CACHE = status == "optimal"
+    except Exception:
+        _GUROBI_USABLE_CACHE = False
+    return _GUROBI_USABLE_CACHE
+
+
 def _set_safe_solver(model: Any) -> Any:
-    """Keep the model's existing solver if usable; otherwise fall back on the model only."""
+    """Keep the model's existing solver if usable; otherwise fall back to glpk/scipy."""
     try:
         solver = getattr(model, "solver", None)
         if solver is not None and getattr(solver, "interface", None) is not None:
-            return model
+            if not _is_gurobi_solver(solver) or _is_gurobi_usable():
+                return model
     except Exception:
         pass
     for sname in ("glpk", "scipy"):
@@ -59,15 +98,41 @@ def _set_safe_solver(model: Any) -> Any:
     return model
 
 
+def _ensure_safe_default_solver(cfg: Any) -> tuple[Any, bool]:
+    """Switch ``cobra.Configuration().solver`` away from broken Gurobi if detected.
+
+    Returns ``(original_solver, should_restore)`` where ``should_restore`` is ``False``
+    when the original default was an unlicensed/size-limited Gurobi interface.
+    """
+    orig_solver = cfg.solver
+    if _is_gurobi_solver(orig_solver) and not _is_gurobi_usable():
+        for sname in ("glpk", "scipy"):
+            try:
+                cfg.solver = sname
+                return orig_solver, False
+            except Exception:
+                continue
+        return orig_solver, False
+    return orig_solver, True
+
+
 def load_cobra_model(model_or_path: Any) -> Any:
     """Load a COBRApy model from an existing instance, built-in ID, JSON, or SBML path.
 
-    Does not permanently mutate ``cobra.Configuration().solver``.
+    Detects installed-but-unlicensed (or size-limited) Gurobi interfaces and switches to
+    ``glpk``/``scipy`` before ``.copy()`` or model deserialization. Preserves healthy
+    ``cobra.Configuration().solver`` defaults without blindly restoring a broken Gurobi
+    default.
     """
     import cobra
 
+    cfg = cobra.Configuration()
+    orig_solver, should_restore = _ensure_safe_default_solver(cfg)
+
     def _load_once() -> Any:
         if hasattr(model_or_path, "reactions") and hasattr(model_or_path, "metabolites"):
+            if _is_gurobi_solver(getattr(model_or_path, "solver", None)) and not _is_gurobi_usable():
+                _set_safe_solver(model_or_path)
             return _set_safe_solver(model_or_path.copy())
 
         target = str(model_or_path)
@@ -82,8 +147,6 @@ def load_cobra_model(model_or_path: Any) -> Any:
     try:
         return _load_once()
     except Exception as first_err:
-        cfg = cobra.Configuration()
-        orig_solver = cfg.solver
         try:
             for sname in ("glpk", "scipy"):
                 try:
@@ -92,10 +155,11 @@ def load_cobra_model(model_or_path: Any) -> Any:
                 except Exception:
                     continue
         finally:
-            try:
-                cfg.solver = orig_solver
-            except Exception:
-                pass
+            if should_restore and not (_is_gurobi_solver(orig_solver) and not _is_gurobi_usable()):
+                try:
+                    cfg.solver = orig_solver
+                except Exception:
+                    pass
         raise first_err
 
 
@@ -167,7 +231,58 @@ def from_cobra(
     x_max_overrides: Mapping[str, float] | None = None,
     xr_func: Callable[[float], np.ndarray] | None = None,
 ) -> FECSystem:
-    """Convert a COBRApy model into an exact steady-state FECSystem centered at pFBA/reference."""
+    """Convert a COBRApy model into an exact steady-state :class:`FECSystem` centered at pFBA/reference.
+
+    Parameters
+    ----------
+    model:
+        COBRApy ``Model`` instance, built-in ID (``"textbook"`` / ``"e_coli_core"``),
+        or path to a ``.json`` / SBML file. Loaded safely via :func:`load_cobra_model`.
+    name:
+        Optional human-readable name for the returned :class:`FECSystem`.
+    disturbance_reactions:
+        Active reaction IDs separated into the exogenous load ``w(t)`` (e.g. ``("ATPM",)``).
+    disturbance_step, t_disturb, w_func:
+        Step shock fraction applied for ``t > t_disturb`` when ``w_func`` is ``None``,
+        or an explicit callable ``w_func(t) -> np.ndarray`` of length ``len(disturbance_reactions)``.
+    reference_fluxes:
+        Optional ``{rxn_id: flux}`` steady-state flux map. If ``None``, computed via COBRApy ``pfba``.
+    flux_tol:
+        Threshold on ``|v|`` below which reactions are treated as inactive.
+    compartments:
+        Metabolite compartment IDs retained as dynamic states (default ``("c",)``).
+    buffered_metabolites:
+        Metabolite IDs held constant (excluded from dynamic states). Defaults to
+        :data:`DEFAULT_BUFFERED_METABOLITES` when ``None``.
+    substrate_elasticity, max_lumped_substrates, allosteric_overrides:
+        Default substrate reaction-order elasticity in ``HA``, normalization threshold for
+        high-molecularity reactions (e.g. biomass), and explicit ``{(rxn_id, met_id): eps}``
+        overrides.
+    u0_val, u_min_val, u_max_default:
+        Baseline control level, lower bound, and default upper bound for controllable enzymes.
+    flux_caps, u_max_overrides:
+        ``flux_caps`` maps ``{rxn_id: max_flux}`` and converts physical flux ceilings to
+        normalized ``u_max`` relative to ``v_ref``; ``u_max_overrides`` sets ``u_max``
+        directly in normalized control units (takes precedence over ``flux_caps``).
+    propagate_exchange_caps, exchange_cap_headroom, unconstrained_bound_threshold:
+        When ``True``, tight finite exchange bounds propagate into ``u_max`` on uniquely
+        linked internal transport reactions with multiplicative ``exchange_cap_headroom``.
+    controllable_reactions:
+        Optional subset of active internal reaction IDs assigned control inputs ``u``.
+        Defaults to all active internal reactions.
+    x_min_default, x_min_overrides, x_max_default, x_max_overrides, xr_func:
+        Lower/upper normalized metabolite state bounds and optional reference trajectory ``xr_func(t)``.
+
+    Returns
+    -------
+    FECSystem
+        Steady-state FEC system whose ``metadata`` dict includes:
+        ``model_id``, ``pfba_objective``, ``state_index`` (``{met_id: i}``),
+        ``flux_index`` (``{rxn_id: j}``), ``control_index`` (``{rxn_id: k}``),
+        ``controllable_reactions``, ``flipped_reactions`` (reactions reversed so ``v_ref > 0``),
+        ``disturbance_reactions``, ``w0``, ``v_ref``, ``inferred_caps``,
+        ``buffered_metabolites``, ``steady_state_residual``, and ``steady_state_rel_residual``.
+    """
     from cobra.flux_analysis import pfba
 
     m = load_cobra_model(model)

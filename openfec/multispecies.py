@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import requests
 
 from . import __version__
 from .cobra_adapter import (
@@ -19,18 +19,43 @@ from .cobra_adapter import (
 )
 from .core import FECSystem
 from .external_data import (
+    DATA_DIR_HINT,
     load_curated_concentrations,
     load_domain_median_concentration,
     load_gotenzymes2_kinetics,
     lookup_concentration,
+    resolve_data_dir,
     strip_compartment,
 )
 from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 
 ROOT = Path(__file__).resolve().parent.parent
-CACHE_MODELS = ROOT / "data" / "cache" / "models"
-CATALOG_OUT = ROOT / "data" / "phase3" / "bigg_species_catalog.json"
+CACHE_MODELS = resolve_data_dir() / "cache" / "models"
+CATALOG_OUT = resolve_data_dir() / "phase3" / "bigg_species_catalog.json"
 USER_AGENT = f"OpenFEC-Bench/{__version__}"
+
+
+def _import_requests() -> Any:
+    try:
+        import requests
+    except ImportError as exc:
+        raise ImportError(
+            "requests is required to download BiGG models over HTTP; "
+            'install the data extra with `pip install -e ".[data]"`.'
+        ) from exc
+    return requests
+
+
+def _cache_models_dir() -> Path:
+    if os.environ.get("OPENFEC_DATA_DIR", "").strip():
+        return resolve_data_dir() / "cache" / "models"
+    return CACHE_MODELS
+
+
+def _catalog_out_path() -> Path:
+    if os.environ.get("OPENFEC_DATA_DIR", "").strip():
+        return resolve_data_dir() / "phase3" / "bigg_species_catalog.json"
+    return CATALOG_OUT
 
 BIGG_SPECIES_CATALOG: dict[str, dict[str, str]] = {
     "e_coli_core": {"species": "E. coli core", "domain": "Bacteria", "url": ""},
@@ -77,20 +102,36 @@ EXTENDED_BUFFERED = frozenset(
 )
 
 
-def load_bigg_model(model_id: str, session: requests.Session | None = None) -> Any:
+def load_bigg_model(model_id: str, session: Any | None = None) -> Any:
     if model_id in ("e_coli_core", "textbook"):
         return load_cobra_model("textbook")
-    CACHE_MODELS.mkdir(parents=True, exist_ok=True)
-    dest = CACHE_MODELS / f"{model_id}.json"
+    cache_dir = _cache_models_dir()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    dest = cache_dir / f"{model_id}.json"
     if not (dest.exists() and dest.stat().st_size > 1000):
         if model_id not in BIGG_SPECIES_CATALOG:
             raise KeyError(f"Unknown BiGG model_id: {model_id}")
-        s = session or requests.Session()
+        s = session
+        if s is None:
+            requests = _import_requests()
+            s = requests.Session()
         s.headers.update({"User-Agent": USER_AGENT})
         url = BIGG_SPECIES_CATALOG[model_id]["url"]
         r = s.get(url, timeout=120)
         r.raise_for_status()
-        dest.write_bytes(r.content)
+        tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")
+        try:
+            tmp.write_bytes(r.content)
+            os.replace(tmp, dest)
+        except Exception:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+            raise
+    if not dest.exists():
+        raise FileNotFoundError(f"BiGG model cache file not found: {dest}. {DATA_DIR_HINT}")
     return load_cobra_model(dest)
 
 
@@ -153,7 +194,7 @@ def build_species_fec_system(
         )
         return s, "ATPM", "atp_c"
 
-    m = load_bigg_model(model_id) if base_model is None else base_model.copy()
+    m = load_bigg_model(model_id) if base_model is None else load_cobra_model(base_model)
     if reference_fluxes is None:
         sol = pfba(m)
         if sol.status != "optimal":
@@ -312,7 +353,7 @@ def build_rich_reference_fluxes(model: Any, n_samples: int = 8, seed: int = 42) 
     from cobra.flux_analysis import pfba
 
     rng = np.random.default_rng(seed)
-    m0 = model.copy()
+    m0 = load_cobra_model(model)
     sol0 = pfba(m0)
     if sol0.status != "optimal":
         raise RuntimeError(f"Base pFBA failed on {model.id}")
@@ -322,7 +363,7 @@ def build_rich_reference_fluxes(model: Any, n_samples: int = 8, seed: int = 42) 
     # Open secondary uptake exchanges slightly to recruit peripheral real pathways
     uptakes = [r for r in m0.reactions if getattr(r, "boundary", False) and r.id.startswith("EX_") and r.upper_bound > 0]
     for _ in range(n_samples):
-        mt = model.copy()
+        mt = load_cobra_model(m0)
         pick_idx = rng.choice(len(uptakes), size=min(12, len(uptakes)), replace=False)
         for idx in pick_idx:
             rid = uptakes[int(idx)].id
@@ -340,6 +381,7 @@ def build_rich_reference_fluxes(model: Any, n_samples: int = 8, seed: int = 42) 
 
 def download_and_audit_bigg_catalog(model_ids: list[str] | None = None) -> list[dict[str, Any]]:
     ids = model_ids or list(BIGG_SPECIES_CATALOG.keys())
+    requests = _import_requests()
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT})
     rows: list[dict[str, Any]] = []
@@ -370,8 +412,9 @@ def download_and_audit_bigg_catalog(model_ids: list[str] | None = None) -> list[
             row = {"model_id": mid, "species": meta["species"], "domain": meta["domain"], "feasible": False, "error": str(exc)[:180], "elapsed_sec": round(time.perf_counter() - t0, 2)}
             print(f"  [FAIL] {mid:12s} | {row['error']}", flush=True)
         rows.append(row)
-    CATALOG_OUT.parent.mkdir(parents=True, exist_ok=True)
-    CATALOG_OUT.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    out_path = _catalog_out_path()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
     return rows
 
 

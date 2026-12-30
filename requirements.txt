@@ -1,16 +1,21 @@
 # OpenFEC-Bench runtime dependencies
-# Recommended editable install:
-#   pip install -e .                  # core solver & COBRApy adapter
-#   pip install -e ".[plot,data]"     # add matplotlib plotting & data fetchers
-#   pip install -e ".[cobrak,dev]"    # optional COBRA-k NLP & dev tools
+# Recommended editable install (mirrors pyproject.toml):
+#   pip install -e .                        # core solver, COBRApy adapter & pandas>=2.2
+#   pip install -e ".[plot,data]"           # add matplotlib ([plot]) & requests ([data])
+#   pip install -e ".[biochem]"             # add rdkit for SMILES/InChIKey biochemical QA
+#   pip install -e ".[cobrak,dev]"          # add COBRA-k/Pyomo ([cobrak]) & dev tools
+#   # Note: [cobrak] NLP solves also require external IPOPT via conda-forge:
+#   #   micromamba create -n openfec -c conda-forge python=3.11 ipopt=3.14.20
 
-# Core runtime
+# Core runtime (installed by `pip install -e .`)
 numpy>=1.26
 scipy>=1.12
 osqp>=0.6.5
 cobra>=0.29
 pandas>=2.2
 
-# Optional: plotting ([plot]) and external data fetchers ([data])
+# Optional extras: plotting ([plot]) and HTTP data fetchers ([data])
 matplotlib>=3.8
 requests>=2.31
+# Optional extra [biochem] (biochemical QA in openfec/biochem_qa.py): rdkit
+# Optional extra [cobrak]: cobrak, pyomo (+ conda-forge ipopt binary for NLP)

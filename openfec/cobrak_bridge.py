@@ -5,6 +5,8 @@ from __future__ import annotations
 import dataclasses
 import importlib.util
 import json
+import logging
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,7 @@ from .cobra_adapter import (
 )
 from .core import simulate_fec
 from .external_data import (
+    DATA_DIR_HINT,
     ICH360_COBRAK_JSON,
     ICH360_KINETICS_CSV,
     ICH360_MODEL_JSON,
@@ -29,14 +32,26 @@ from .external_data import (
     load_domain_median_concentration,
     load_ich360_kinetics,
     lookup_concentration,
+    resolve_data_dir,
 )
 from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 
+logger = logging.getLogger(__name__)
+_WARNED_MISSING_IPOPT = False
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_KINETICS_CSV = ROOT / "results" / "track2" / "ecoli_core_catpred_kinetics.csv"
-ICH360_VA_JSON = ROOT / "data" / "external" / "ich360_variability_dict.json"
-ECOLI_CORE_DRG0_JSON = ROOT / "data" / "external" / "ecoli_core_drg0.json"
-ECOLI_CORE_VA_JSON = ROOT / "data" / "external" / "ecoli_core_variability_dict.json"
+ICH360_VA_JSON = resolve_data_dir() / "external" / "ich360_variability_dict.json"
+ECOLI_CORE_DRG0_JSON = resolve_data_dir() / "external" / "ecoli_core_drg0.json"
+ECOLI_CORE_VA_JSON = resolve_data_dir() / "external" / "ecoli_core_variability_dict.json"
+
+
+def _resolve_ext_json(default_path: Path, path: Path | None) -> Path:
+    if path is not None:
+        return Path(path)
+    if os.environ.get("OPENFEC_DATA_DIR", "").strip():
+        return resolve_data_dir() / "external" / default_path.name
+    return default_path
 
 _ECOLI_CORE_COBRAK_CACHE: dict[str, Any] = {}
 _DEFAULT_KINETIC_IGNORED = ("co2_c", "co2_e", "h2o_c", "h2o_e", "h_c", "h_e", "pi_c", "pi_e")
@@ -48,7 +63,7 @@ _DEFAULT_LOG_MAX_EXTRA = float(np.log(0.2))
 
 def load_ecoli_core_drg0(path: Path | None = None) -> dict[str, Any]:
     """Load cached e_coli_core thermodynamic payload (dG0, conc_ranges, R, T)."""
-    target = Path(path) if path is not None else ECOLI_CORE_DRG0_JSON
+    target = _resolve_ext_json(ECOLI_CORE_DRG0_JSON, path)
     key = f"drg0|{target}"
     if key in _ECOLI_CORE_COBRAK_CACHE:
         return _ECOLI_CORE_COBRAK_CACHE[key]
@@ -63,7 +78,7 @@ def load_ecoli_core_variability_dict(
     path: Path | None = None,
 ) -> dict[str, tuple[float, float]] | None:
     """Load precomputed e_coli_core COBRA-k FVA/concentration variability_dict."""
-    target = Path(path) if path is not None else ECOLI_CORE_VA_JSON
+    target = _resolve_ext_json(ECOLI_CORE_VA_JSON, path)
     key = f"va|{target}"
     if key in _ECOLI_CORE_COBRAK_CACHE:
         return _ECOLI_CORE_COBRAK_CACHE[key]
@@ -261,16 +276,26 @@ def _run_native_cobrak_lp_and_nlp(
             errors_out.extend(lp_errors)
         return None
 
+    global _WARNED_MISSING_IPOPT
     lp_bio = float(lp_opt.get(objective_id, float("nan")))
     nlp_bio = float("nan")
     nlp_errors: list[str] = []
-    nlp_status = "ipopt_unavailable" if not has_native_ipopt() else "not_run"
-    if not has_native_ipopt():
+    ipopt_ok = has_native_ipopt()
+    nlp_status = "ipopt_unavailable" if not ipopt_ok else "not_run"
+    if not ipopt_ok:
         nlp_errors.append("ipopt solver unavailable")
+        if not _WARNED_MISSING_IPOPT:
+            _WARNED_MISSING_IPOPT = True
+            logger.warning(
+                "COBRA-k is installed, but the external IPOPT solver binary is unavailable; "
+                "falling back to COBRA-k native LP only. For full nonlinear NLP+Thermo solves, "
+                "install IPOPT via conda-forge (e.g. "
+                "`micromamba create -n openfec -c conda-forge python=3.11 ipopt=3.14.20`)."
+            )
     backend_tag = "cobrak_native_lp"
     best_sol = lp_opt
 
-    if np.isfinite(lp_bio) and lp_bio > 1e-6 and has_native_ipopt():
+    if np.isfinite(lp_bio) and lp_bio > 1e-6 and ipopt_ok:
         from cobrak.dataclasses import Solver
         from cobrak.nlps import perform_nlp_irreversible_optimization_with_active_reacs_only
 
@@ -723,13 +748,17 @@ def _load_ich360_bundle(
     kinetics_csv: Path | None = None,
 ) -> dict[str, Any]:
     """Load and cache iCH360 COBRApy model, canonical max_prot_pool, kinetics, and E. coli concs."""
-    m_path = Path(model_json) if model_json is not None else ICH360_MODEL_JSON
-    ck_path = Path(cobrak_json) if cobrak_json is not None else ICH360_COBRAK_JSON
-    k_path = Path(kinetics_csv) if kinetics_csv is not None else ICH360_KINETICS_CSV
+    m_path = _resolve_ext_json(ICH360_MODEL_JSON, model_json)
+    ck_path = _resolve_ext_json(ICH360_COBRAK_JSON, cobrak_json)
+    k_path = _resolve_ext_json(ICH360_KINETICS_CSV, kinetics_csv)
     cache_key = f"{m_path}|{ck_path}|{k_path}"
     if cache_key in _ICH360_CACHE:
         return _ICH360_CACHE[cache_key]
 
+    if not m_path.exists():
+        raise FileNotFoundError(f"iCH360 COBRApy model file not found: {m_path}. {DATA_DIR_HINT}")
+    if not ck_path.exists():
+        raise FileNotFoundError(f"iCH360 COBRA-k model file not found: {ck_path}. {DATA_DIR_HINT}")
     base_model = load_cobra_model(m_path)
     ck_raw = json.loads(ck_path.read_text(encoding="utf-8"))
     max_prot_pool = float(ck_raw["max_prot_pool"])
@@ -760,8 +789,9 @@ def _load_ich360_bundle(
         kms_dir[(base_id, d_tag)] = d_kms
 
     variability_dict: dict[str, tuple[float, float]] | None = None
-    if ICH360_VA_JSON.exists():
-        va_raw = json.loads(ICH360_VA_JSON.read_text(encoding="utf-8"))
+    va_path = _resolve_ext_json(ICH360_VA_JSON, None)
+    if va_path.exists():
+        va_raw = json.loads(va_path.read_text(encoding="utf-8"))
         variability_dict = {k: (float(v[0]), float(v[1])) for k, v in va_raw.items()}
 
     bundle = {

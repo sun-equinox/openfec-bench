@@ -128,7 +128,54 @@ def _extract_park2016_mat(mat_path: Path, struct_key: str, bigg_ids: set[str]) -
     return {bid: (v[1], v[2], v[3]) for bid, v in by_bigg.items()}
 
 
-def build_concentration_table() -> pd.DataFrame:
+def _check_required_cache(*, skip_missing_cache: bool = False) -> None:
+    """Validate that required raw cache assets exist before building external tables."""
+    missing_core = [
+        CACHE_DIR / fn
+        for fn in (
+            "Escherichia_coli_iCH360.json",
+            "iCH360_cobrak.json",
+            "drg0_prime_mean.csv",
+            "bigg_models_metabolites.json",
+            "Bennett_2009_full_data.json",
+            "schmidt_2016_mass_abundance_mapped_NNLS.csv",
+            "millard_data_1mM.txt",
+            "millard_data_10mM.txt",
+            "millard_data_30mM.txt",
+            "yao2011_tidy.csv",
+            "ishii2007_tidy.csv",
+        )
+        if not (CACHE_DIR / fn).exists()
+    ]
+    missing_park = [PARK_DIR / fn for _, fn, _, _ in PARK_MAT_SPECS if not (PARK_DIR / fn).exists()]
+    missing_mnx = [MNX_XREF] if not MNX_XREF.exists() else []
+    missing_all = missing_core + missing_park + missing_mnx
+    if not missing_all:
+        return
+
+    if skip_missing_cache and not missing_core:
+        for p in missing_park + missing_mnx:
+            print(f"[WARN] Missing optional cache asset (skipped due to --skip-missing-cache): {p}", file=sys.stderr)
+        return
+
+    lines = [
+        "Missing required raw cache file(s) for scripts/build_external_tables.py:",
+        *[f"  - {p}" for p in missing_all],
+        "",
+        "Note: Prebuilt normalized tables are already committed in data/external/;",
+        "most users do not need to re-run build_external_tables.py.",
+        "To rebuild from raw caches:",
+        "  1. Run `python scripts/fetch_external_benchmarks.py` for GitHub/iCH360/GotEnzymes2/BiGG assets.",
+        "  2. Download MetaNetX `chem_xref.tsv` (https://www.metanetx.org/ftp/latest/chem_xref.tsv)",
+        f"     into `{MNX_XREF}` (required for GotEnzymes2 KEGG->BiGG substrate mapping).",
+        "  3. Place Park et al. (2016) Nature Chem Biol FREN `.mat` files (`park2016_*.mat`)",
+        f"     under `{PARK_DIR}`.",
+        "  4. Or pass `--skip-missing-cache` (once core files exist) to build partial tables without Park2016/MetaNetX.",
+    ]
+    raise FileNotFoundError("\n".join(lines))
+
+
+def build_concentration_table(*, skip_missing_cache: bool = False) -> pd.DataFrame:
     bigg_ids = _load_bigg_id_set()
     rows: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
@@ -156,7 +203,15 @@ def build_concentration_table() -> pd.DataFrame:
 
     # 2. Park 2016 3-species measured concentrations (.mat): ecoli overlay, yeast, mammalian
     for org, fn, key, src_label in PARK_MAT_SPECS:
-        for bid, (x_mM, lb_mM, ub_mM) in sorted(_extract_park2016_mat(PARK_DIR / fn, key, bigg_ids).items()):
+        mat_path = PARK_DIR / fn
+        if not mat_path.exists():
+            if skip_missing_cache:
+                continue
+            raise FileNotFoundError(
+                f"Missing Park et al. (2016) .mat cache file: {mat_path}. "
+                "Prebuilt tables are already committed in data/external/; pass --skip-missing-cache to skip."
+            )
+        for bid, (x_mM, lb_mM, ub_mM) in sorted(_extract_park2016_mat(mat_path, key, bigg_ids).items()):
             met_c = f"{bid}_c"
             if (org, met_c) in seen:
                 continue
@@ -238,7 +293,17 @@ def _candidate_gene_ids(g: Any) -> list[str]:
     return cands
 
 
-def build_gotenzymes2_table() -> tuple[pd.DataFrame, dict[str, Any]]:
+def build_gotenzymes2_table(*, skip_missing_cache: bool = False) -> tuple[pd.DataFrame, dict[str, Any]]:
+    if not MNX_XREF.exists():
+        if not skip_missing_cache:
+            raise FileNotFoundError(
+                f"Missing MetaNetX xref cache: {MNX_XREF}. "
+                "Download https://www.metanetx.org/ftp/latest/chem_xref.tsv or pass --skip-missing-cache."
+            )
+        print(
+            f"[WARN] {MNX_XREF} missing; GotEnzymes2 KEGG->BiGG substrate mapping will be empty.",
+            file=sys.stderr,
+        )
     kegg_to_bigg = _build_kegg_to_bigg_map()
     ge_cache: dict[str, dict[str, list[dict]]] = {}
     for org in sorted(set(BIGG_TO_KEGG_ORG.values())):
@@ -424,11 +489,19 @@ def main(argv: list[str] | None = None) -> None:
         default=OUT_DIR,
         help=f"Output directory for generated tables (default: {OUT_DIR}).",
     )
+    parser.add_argument(
+        "--skip-missing-cache",
+        action="store_true",
+        help="Skip missing optional Park2016 .mat / MetaNetX chem_xref.tsv caches instead of failing.",
+    )
     args = parser.parse_args(argv)
+    _check_required_cache(skip_missing_cache=args.skip_missing_cache)
     OUT_DIR = args.out_dir.resolve()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    ich, conc, sch = build_ich360_tables(), build_concentration_table(), build_schmidt_table()
-    ge2, ge2_cov = build_gotenzymes2_table()
+    ich = build_ich360_tables()
+    conc = build_concentration_table(skip_missing_cache=args.skip_missing_cache)
+    sch = build_schmidt_table()
+    ge2, ge2_cov = build_gotenzymes2_table(skip_missing_cache=args.skip_missing_cache)
     exp_df = build_exp_validation_table()
     print(json.dumps(build_coverage_report(ich, conc, sch, ge2, ge2_cov, exp_df), indent=2))
 

@@ -85,7 +85,7 @@ class TestPhase3Step3(unittest.TestCase):
         row = run_three_generation_point(12.0, 0.4, R_scale=11.6, dt=0.05, t_init=-0.25, t_end=0.8, T_horizon=0.3)
         self.assertTrue(row["fec_converged"])
         self.assertGreater(row["cobrak_biomass"], 0.0)
-        self.assertIn(row["cobrak_backend"], ("cobrak_native", "scipy_ecmm_fallback"))
+        self.assertIn(row["cobrak_backend"], ("cobrak_native_lp", "cobrak_native_nlp", "scipy_ecmm_fallback"))
 
     def test_implicit_euler_parity_on_ecoli_core(self) -> None:
         from openfec.cobra_adapter import build_ecoli_core_overflow

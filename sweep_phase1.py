@@ -14,6 +14,7 @@ for _env_var in (
 
 import argparse
 import json
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -22,17 +23,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from openfec.cobra_adapter import (
     build_ecoli_core_overflow,
     load_cobra_model,
     solve_cobra_pfba_baseline,
 )
 from openfec.core import simulate_fec
-from openfec.plotting import (
-    plot_phase1_pareto,
-    plot_phase1_phase_diagram,
-    plot_phase1_trajectories,
-)
 
 # Per-worker cache keyed by o2_cap to avoid reloading COBRApy/solving pFBA repeatedly.
 _WORKER_CACHE: dict[float, tuple[Any, dict[str, float]]] = {}
@@ -253,6 +253,7 @@ def main() -> None:
     parser.add_argument("--mode", choices=["smoke", "full"], default="smoke")
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--out-dir", type=Path, default=None)
+    parser.add_argument("--no-plot", action="store_true", help="Skip generating matplotlib PNG figures.")
     args = parser.parse_args()
 
     out_dir = args.out_dir or (
@@ -285,11 +286,18 @@ def main() -> None:
     df_pareto.to_csv(out_dir / "phase1_pareto.csv", index=False)
     df_phase.to_csv(out_dir / "phase1_phase2d.csv", index=False)
 
-    plot_phase1_pareto(df_pareto, fba_baselines, out_dir / "phase1_pareto.png")
-    plot_phase1_phase_diagram(df_phase, out_dir / "phase1_phase2d.png")
-    plot_phase1_trajectories(
-        trajectories, fba_baselines["overflow_o2_12"], out_dir / "phase1_trajectories.png"
-    )
+    if not args.no_plot:
+        from openfec.plotting import (
+            plot_phase1_pareto,
+            plot_phase1_phase_diagram,
+            plot_phase1_trajectories,
+        )
+
+        plot_phase1_pareto(df_pareto, fba_baselines, out_dir / "phase1_pareto.png")
+        plot_phase1_phase_diagram(df_phase, out_dir / "phase1_phase2d.png")
+        plot_phase1_trajectories(
+            trajectories, fba_baselines["overflow_o2_12"], out_dir / "phase1_trajectories.png"
+        )
 
     total_sec = time.perf_counter() - t_start
     regime_counts = {str(k): int(v) for k, v in df_phase["regime"].value_counts().sort_index().items()}

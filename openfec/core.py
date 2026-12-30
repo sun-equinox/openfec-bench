@@ -573,14 +573,77 @@ def simulate_fec(
 
     Parameters
     ----------
+    system:
+        :class:`FECSystem` defining stoichiometry, kinetics, bounds, and disturbance ``w(t)``.
+    Q, R:
+        State-tracking and control-rate weights (1D diagonal vectors or 2D PSD/PD matrices)
+        of sizes ``system.nx`` and ``system.nu``.
+    t_init, t_end:
+        Simulation start and end times (must satisfy ``t_end > t_init``).
+    dt:
+        Control and integration step size (must satisfy ``dt > 0``).
+    T_horizon:
+        Receding MPC prediction horizon (must satisfy ``T_horizon > 0``).
+    t_disturb:
+        Disturbance onset time used to slice the post-disturbance metrics window
+        (``t >= t_disturb``).
+    key_state_idx:
+        Index into ``system.state_names`` (``0 <= key_state_idx < system.nx``) tracked for
+        ``key_state_min_post``, ``key_state_p2p_post``, and ``settling_time_2pct``.
+    max_step_dlogu:
+        Optional per-step trust-region bound on ``|Delta log u|``.
+    dt_pred:
+        Optional MPC internal prediction step size; defaults to ``dt``.
+    discretization:
+        MPC prediction discretization: ``"van_loan"`` (default, exact dense matrix exponential)
+        or ``"implicit_euler"`` (sparse, recommended for genome-scale models / GEMs with
+        ``nx, nv >= 50``).
+    osqp_settings:
+        Optional overrides merged into :data:`DEFAULT_OSQP_SETTINGS`.
     ode_space:
         ``"linear"`` (default) integrates ``dx/dt = S v(x, u) + Sw w`` with RK4 + Radau fallback.
         ``"log"`` integrates ``dz/dt = exp(-z) * (S v(exp(z), u) + Sw w)`` in log-concentration
         coordinates using log-RK4 + exact sparse-Jacobian Radau fallback, removing fractional-HA
         derivative singularities as ``x -> 0+`` and preserving strict positivity.
+        For stiff GEMs with sub-unity Michaelis-Menten elasticities, prefer
+        ``discretization="implicit_euler"`` together with ``ode_space="log"``.
+
+    Returns
+    -------
+    dict[str, Any]
+        Dictionary with top-level keys:
+        ``"t"`` (time grid), ``"x"`` (state trajectories, ``nx x (nsim+1)``),
+        ``"u"`` (control trajectories, ``nu x (nsim+1)``), ``"v"`` (flux trajectories),
+        ``"w"`` (disturbance trajectories), ``"converged"`` (bool), and ``"metrics"``.
+
+        ``res["metrics"]`` contains exact keys:
+        - ``"converged"``: bool, whether all MPC and ODE steps succeeded.
+        - ``"max_slack"``: float, peak soft state-constraint slack over the rollout.
+        - ``"max_x_min_violation"``: float, max ``max(0, x_min - x)`` across valid steps.
+        - ``"key_state_min_post"``: float, minimum of ``x[key_state_idx]`` for ``t >= t_disturb``.
+        - ``"key_state_p2p_post"``: float, peak-to-peak excursion of ``x[key_state_idx]`` post-disturbance.
+        - ``"settling_time_2pct"``: float, time after ``t_disturb`` to remain within 2% of ``xr(t_end)``.
+        - ``"control_effort"``: float, unweighted ``sum((Delta log u / dt)^2) * dt`` over valid steps.
     """
     if ode_space not in ("linear", "log"):
         raise ValueError(f"Unknown ode_space '{ode_space}'; expected 'linear' or 'log'.")
+    if not np.isfinite(dt) or float(dt) <= 0.0:
+        raise ValueError(f"dt must be finite and positive; got {dt!r}.")
+    if not (np.isfinite(t_init) and np.isfinite(t_end)) or float(t_end) <= float(t_init):
+        raise ValueError(f"Expected finite t_end > t_init; got t_init={t_init!r}, t_end={t_end!r}.")
+    if not np.isfinite(T_horizon) or float(T_horizon) <= 0.0:
+        raise ValueError(f"T_horizon must be finite and positive; got {T_horizon!r}.")
+    if dt_pred is not None and (not np.isfinite(dt_pred) or float(dt_pred) <= 0.0):
+        raise ValueError(f"dt_pred must be finite and positive when provided; got {dt_pred!r}.")
+    if isinstance(key_state_idx, bool) or not isinstance(key_state_idx, (int, np.integer)):
+        raise ValueError(
+            f"key_state_idx must be an integer in [0, {system.nx}); got {key_state_idx!r}."
+        )
+    key_state_idx = int(key_state_idx)
+    if not (0 <= key_state_idx < system.nx):
+        raise ValueError(
+            f"key_state_idx={key_state_idx} is out of range for system '{system.name}' (nx={system.nx})."
+        )
     ctrl = FECMPCController(
         system, Q, R,
         dt_pred=dt if dt_pred is None else dt_pred,

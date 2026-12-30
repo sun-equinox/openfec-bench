@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 import time
 from pathlib import Path
 from typing import Any
@@ -14,16 +15,19 @@ import pandas as pd
 from .cobra_adapter import build_ecoli_core_overflow, load_cobra_model
 from .core import simulate_fec
 from .external_data import (
+    DATA_DIR_HINT,
     load_curated_concentrations,
     load_domain_median_concentration,
     load_gotenzymes2_kinetics as _ext_load_gotenzymes2_kinetics,
     load_ich360_kinetics as _ext_load_ich360_kinetics,
     lookup_concentration,
+    resolve_data_dir,
 )
 from .kinetics import apply_kinetic_table, michaelis_menten_elasticity
 from .multispecies import build_species_fec_system, load_bigg_model
 from .systems import build_microbial_crossfeeding, build_mito_energy_coupling
 
+logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
 _REF_CACHE: dict[tuple[str, float], tuple[Any, dict[str, float]]] = {}
 
@@ -152,9 +156,18 @@ def load_real_step2_kinetics_table(species_key: str) -> list[dict[str, Any]]:
     Uses curated intracellular metabolite concentrations (Bennett 2009 + Park 2016)
     via ``load_curated_concentrations`` + ``lookup_concentration``.
     """
-    km_in = ROOT / "data" / "openbigg_kinetics" / "openbigg_km_input.csv"
+    km_in = resolve_data_dir() / "openbigg_kinetics" / "openbigg_km_input.csv"
     km_pr = ROOT / "results" / "openbigg_kinetics" / "raw_preds" / "preds_catpred_openbigg_km.csv"
-    if not (km_in.exists() and km_pr.exists()):
+    missing = [str(p) for p in (km_in, km_pr) if not p.exists()]
+    if missing:
+        logger.warning(
+            "OpenBiGG CatPred kinetics CSV(s) missing for '%s': %s. "
+            "Returning empty kinetic table (downstream catpred_mean/catpred_uq runs will fall back "
+            "to baseline HA=1). %s",
+            species_key,
+            ", ".join(missing),
+            DATA_DIR_HINT,
+        )
         return []
     df_in = pd.read_csv(km_in)
     df_pr = pd.read_csv(km_pr)
@@ -349,6 +362,12 @@ def _get_cat_rows(model_name: str) -> list[dict[str, Any]]:
                     )
                 _CAT_TABLES[model_name] = rows
             else:
+                logger.warning(
+                    "Track 2 CatPred kinetics CSV missing for '%s': %s. "
+                    "Returning empty kinetic table (runs will fall back to baseline HA=1).",
+                    model_name,
+                    p,
+                )
                 _CAT_TABLES[model_name] = []
         else:
             _CAT_TABLES[model_name] = load_real_step2_kinetics_table("ecoli_iML1515")

@@ -130,7 +130,7 @@ def analyze_yao2011(
         atp_idx = sys_obj.state_names.index("atp_c")
         Q = np.eye(sys_obj.nx, dtype=float)
         Q[atp_idx, atp_idx] = 20.0
-        R = float(r_scale) * np.eye(sys_obj.nv, dtype=float)
+        R = float(r_scale) * np.eye(sys_obj.nu, dtype=float)
         sim = simulate_fec(
             sys_obj,
             Q=Q,

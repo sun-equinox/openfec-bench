@@ -42,6 +42,7 @@ dependencies = [
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8"]
 data = ["requests>=2.31"]
+biochem = ["rdkit"]
 cobrak = ["cobrak", "pyomo"]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 

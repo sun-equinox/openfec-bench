@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,32 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-EXTERNAL_DIR = ROOT / "data" / "external"
+DATA_DIR_HINT = (
+    "Run from a cloned OpenFEC-Bench repository (`pip install -e .`), "
+    "or set the OPENFEC_DATA_DIR environment variable to your `data/` directory."
+)
+
+
+def resolve_data_dir() -> Path:
+    """Resolve the OpenFEC-Bench ``data/`` directory, honoring ``OPENFEC_DATA_DIR``."""
+    env_val = os.environ.get("OPENFEC_DATA_DIR", "").strip()
+    if env_val:
+        candidate = Path(env_val).expanduser().resolve()
+        if (candidate / "data").is_dir() and not (candidate / "external").is_dir():
+            return candidate / "data"
+        return candidate
+    return ROOT / "data"
+
+
+EXTERNAL_DIR = resolve_data_dir() / "external"
+
+
+def _resolve_external_path(default_path: Path, path: Path | None) -> Path:
+    if path is not None:
+        return Path(path)
+    if os.environ.get("OPENFEC_DATA_DIR", "").strip():
+        return resolve_data_dir() / "external" / default_path.name
+    return default_path
 
 CONC_CSV = EXTERNAL_DIR / "metabolite_conc_curated.csv"
 ICH360_KINETICS_CSV = EXTERNAL_DIR / "ich360_curated_kinetics.csv"
@@ -45,9 +71,9 @@ def load_curated_concentrations(
     include_base_ids:
         If True, also populate compartment-stripped ``bigg_id`` keys when absent.
     """
-    src = path or CONC_CSV
+    src = _resolve_external_path(CONC_CSV, path)
     if not src.exists():
-        raise FileNotFoundError(f"Curated concentration file not found: {src}")
+        raise FileNotFoundError(f"Curated concentration file not found: {src}. {DATA_DIR_HINT}")
     df = pd.read_csv(src)
     org = organism.strip().lower()
     if org != "all":
@@ -107,9 +133,9 @@ def lookup_concentration(
 
 def load_ich360_kinetics(path: Path | None = None) -> pd.DataFrame:
     """Load curated experimental iCH360-COBRA-k kinetics (kcat_s1, km_mM, mw_kda, dG0_kJ_mol)."""
-    src = path or ICH360_KINETICS_CSV
+    src = _resolve_external_path(ICH360_KINETICS_CSV, path)
     if not src.exists():
-        raise FileNotFoundError(f"iCH360 kinetics file not found: {src}")
+        raise FileNotFoundError(f"iCH360 kinetics file not found: {src}. {DATA_DIR_HINT}")
     return pd.read_csv(src)
 
 
@@ -119,9 +145,9 @@ def load_gotenzymes2_kinetics(
     path: Path | None = None,
 ) -> pd.DataFrame:
     """Load GotEnzymes2 precomputed kinetics mapped onto BiGG models."""
-    src = path or GOTENZYMES2_CSV
+    src = _resolve_external_path(GOTENZYMES2_CSV, path)
     if not src.exists():
-        raise FileNotFoundError(f"GotEnzymes2 kinetics file not found: {src}")
+        raise FileNotFoundError(f"GotEnzymes2 kinetics file not found: {src}. {DATA_DIR_HINT}")
     df = pd.read_csv(src)
     if model_id is not None:
         df = df[df["model_id"] == model_id].copy()
@@ -134,9 +160,9 @@ def load_schmidt_proteome(
     path: Path | None = None,
 ) -> pd.DataFrame:
     """Load Schmidt et al. (2016) E. coli mass abundance table (g/gDW)."""
-    src = path or SCHMIDT_CSV
+    src = _resolve_external_path(SCHMIDT_CSV, path)
     if not src.exists():
-        raise FileNotFoundError(f"Schmidt 2016 proteome file not found: {src}")
+        raise FileNotFoundError(f"Schmidt 2016 proteome file not found: {src}. {DATA_DIR_HINT}")
     df = pd.read_csv(src)
     if condition is not None:
         df = df[df["condition"] == condition].copy()
@@ -149,9 +175,9 @@ def load_exp_validation_data(
     path: Path | None = None,
 ) -> pd.DataFrame:
     """Load experimental E. coli overflow/perturbation validation data."""
-    src = path or EXP_VAL_CSV
+    src = _resolve_external_path(EXP_VAL_CSV, path)
     if not src.exists():
-        raise FileNotFoundError(f"Experimental validation file not found: {src}")
+        raise FileNotFoundError(f"Experimental validation file not found: {src}. {DATA_DIR_HINT}")
     df = pd.read_csv(src)
     if dataset is not None:
         df = df[df["dataset"] == dataset].copy()
@@ -160,7 +186,7 @@ def load_exp_validation_data(
 
 def load_coverage_report(path: Path | None = None) -> dict[str, Any]:
     """Load the Stage 1A external coverage & local-vs-external discrepancy report."""
-    src = path or COVERAGE_JSON
+    src = _resolve_external_path(COVERAGE_JSON, path)
     if not src.exists():
-        raise FileNotFoundError(f"External coverage report not found: {src}")
+        raise FileNotFoundError(f"External coverage report not found: {src}. {DATA_DIR_HINT}")
     return json.loads(src.read_text(encoding="utf-8"))

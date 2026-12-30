@@ -2,6 +2,8 @@
 
 **Language / 语言**: [English](GCP_V02_RERUN_PLAN.md) | **简体中文**
 
+> **维护者内部手册提示**：本文档记录了维护者重跑 `v0.2.0` 时使用的具体 GCP 环境（包含本地代理 `127.0.0.1:10808`、可用区 `us-west1-b`、常驻实例 `gcp-us-west1` 及个人 `$250` 费用上限）。外部用户在自己的云主机或 HPC 集群上复现时，请按实际环境调整代理、地域/可用区、实例名称与预算限制（或在任意 Linux 主机上直接调用 `scripts/run_gcp_v02_rerun.sh`）。
+
 在完成 `core.py` Jacobian/MPC 修复（`e68be28`）、对数空间 ODE 选项（`ode_space="log"`）、Track 2 `nadh` CatPred 增量修补以及 `e_coli_core` 的真实非线性 `COBRA-k` IPOPT NLP 支持（P2）之后，在临时 Google Cloud Platform（GCP）计算虚拟机上刷新完整 **OpenFEC-Bench v0.2** 基准的操作手册。
 
 > **安全与预算策略**
@@ -107,7 +109,7 @@ ssh @SSH_OPTS "$env:USERNAME@$VM_IP" "tail -n 40 ~/v02_rerun.log"
 
 | 阶段 / 产物 | 扫描任务（`--tasks`） | 预期行数 | 预计耗时（16 vCPU） | 说明 |
 |---|---|---:|---:|---|
-| **Stage 0:** CatPred CPU NADH 增量 + 刷新 | `--run-catpred-delta` | 7+7（Track 2）+ 156+156（OpenBiGG） | ~15–25 分钟 | 独立 `catpred-cpu` 环境；过滤通配符 `*`（10 行 OpenBiGG `kcat`）；刷新 `openbigg_kinetics` 共识与 `track2` FEC |
+| **Stage 0:** CatPred CPU NADH 增量 + 刷新 | `--run-catpred-delta` | 7+7（Track 2）+ 156+156 原始 / 156+146 有效（OpenBiGG） | ~15–25 分钟 | 独立 `catpred-cpu` 环境；`156+156` 条原始增量输入在过滤 `10` 行含通配符 `*` 残基的 OpenBiGG `kcat` 后得到 `156+146` 条有效预测；刷新 `openbigg_kinetics` 共识与 `track2` FEC |
 | `phase3_cross_species.csv` + `sciml_trajectories.npz` | `cross_species` | 5,600（14×400） | ~12–20 分钟 | 规整统一网格（v0.1 因 3 个旧 1,152 行检查点为 7,856 行）；14 条轨迹 |
 | `phase3_cross_species_dual.csv` + `sciml_trajectories_dual.npz` | `cross_species_dual` | 2,240（14×2×80） | ~8–14 分钟 | Topology vs GotEnzymes2（仅 Km 弹性）；28 条轨迹（`ode_space=log` 改善 `iSB619`/`iIT341`/`iYO844`） |
 | `phase3_ecoli_4d_cube.csv` | `ecoli_4d_cube` | 18,000 | ~12–18 分钟 | 6 O2 × 15 shocks × 20 R × 10 `sub_e` |
@@ -118,7 +120,7 @@ ssh @SSH_OPTS "$env:USERNAME@$VM_IP" "tail -n 40 ~/v02_rerun.log"
 | `phase3_cobrak_threeway.csv`（P2） | `cobrak_threeway` | 486 | ~30–45 分钟 | 使用 `ecoli_core_drg0.json` 与 `ecoli_core_variability_dict.json` 在 `e_coli_core` 上运行真实非线性 `IPOPT 3.14.20 + MUMPS` NLP |
 | `phase3_cobrak_ich360.csv` | `cobrak_ich360` | 126 | ~2 分钟（复用）/ ~16 分钟（全新） | `--reuse-ich360-steady` 保留已核验的 `126/126` IPOPT 稳态解并刷新动态 FEC-MPC |
 | `statistical_rigor_summary.json` + `docs/STATISTICAL_ANALYSIS.md` | `compute_benchmark_stats.py` | — | ~1–2 分钟 | 10,000 次 bootstrap 置信区间与 FDR 校正检验 |
-| **合计（Stage 0 + Tier B + P2）** | **全部** | **7+7 + 156+156 delta + 53,627 sweep** | **~2.2–3.3 小时** | 按需 `c2d-standard-16`（约 `~$0.67/hr` + 80 GB 磁盘）：**`~$1.60–$2.50`**（远低于 `$250` 上限） |
+| **合计（Stage 0 + Tier B + P2）** | **全部** | **7+7 + 156+156 原始（156+146 有效）增量 + 53,627 扫描** | **~2.2–3.3 小时** | 按需 `c2d-standard-16`（约 `~$0.67/hr` + 80 GB 磁盘）：**`~$1.60–$2.50`**（远低于 `$250` 上限） |
 
 *（注：历史 v0.1 报告了 55,883 条 Phase 3 扫描行 + 350 条 Track 2 行 = 56,233 次唯一运行，原因是 3 个 `cross_species` 检查点使用了旧的 1,152 行网格而非 400 行。可选 `--include-phase12` 会额外增加约 3,355 条 Phase 1/2 行与约 3 分钟墙钟时间。）*
 

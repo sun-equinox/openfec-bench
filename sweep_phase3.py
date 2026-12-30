@@ -50,14 +50,15 @@ from openfec.phase3_extra import (
     run_ecoli_4d_job,
     run_fiveway_closedloop_job,
 )
-from openfec.plotting_phase3 import (
-    plot_phase3_cobrak_threeway,
-    plot_phase3_cross_species,
-    plot_phase3_cross_species_dual,
-    plot_phase3_scalability,
-)
 
 _MODEL_CACHE: dict[str, tuple[Any, dict[str, float]]] = {}
+
+
+def _map_jobs(fn: Any, jobs: list[dict[str, Any]], workers: int) -> list[dict[str, Any]]:
+    if workers <= 1 or len(jobs) <= 1:
+        return [fn(j) for j in jobs]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(fn, jobs))
 
 
 def _get_cached_species(model_id: str) -> tuple[Any, dict[str, float]]:
@@ -375,7 +376,7 @@ def _export_sciml_trajectories_dual(
 
 def _write_hf_card(out_dir: Path, summary: dict[str, Any]) -> None:
     card = f"""---
-license: mit
+license: other
 task_categories:
 - time-series-forecasting
 - tabular-regression
@@ -446,6 +447,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     p.add_argument("--out-dir", type=Path, default=None)
+    p.add_argument("--no-plot", action="store_true", help="Skip generating matplotlib PNG figures.")
+    p.add_argument(
+        "--write-card",
+        action="store_true",
+        help="Opt-in: write minimal dataset_card_OpenFEC_Bench.md stub into --out-dir (disabled by default to preserve curated cards).",
+    )
     return p
 
 
@@ -486,6 +493,17 @@ def main(argv: list[str] | None = None) -> None:
     if CATALOG_OUT.exists():
         cat = [r["model_id"] for r in json.loads(CATALOG_OUT.read_text(encoding="utf-8")) if r.get("feasible")]
     else:
+        if not smoke and any(t in mods for t in ("cross_species", "cross_species_dual")):
+            raise FileNotFoundError(
+                f"BiGG species catalog not found at {CATALOG_OUT}. "
+                "Generate it first via `python -c \"from openfec.multispecies import download_and_audit_bigg_catalog; download_and_audit_bigg_catalog()\"` "
+                "(or set OPENFEC_DATA_DIR / pass --mode smoke)."
+            )
+        print(
+            f"[WARN] BiGG species catalog not found at {CATALOG_OUT}; using fallback 3-model subset.",
+            file=sys.stderr,
+            flush=True,
+        )
         cat = ["e_coli_core", "iAB_RBC_283", "iIT341"]
     cs_models = [m for m in cat if m in ("e_coli_core", "iAB_RBC_283", "iIT341", "iSB619", "iNF517")][:4] if smoke else cat
 
@@ -500,18 +518,22 @@ def main(argv: list[str] | None = None) -> None:
             if cpath.exists() and not smoke:
                 parts.append(pd.read_csv(cpath))
                 continue
+            # Pre-warm BiGG model cache in single process before spawning worker pools
+            load_bigg_model(mid)
             sp_jobs = [
                 {"model_id": mid, "R_scale": float(rv), "shock_frac": float(sh), "sub_e": float(se), "dt": dt, "t_init": t0, "t_end": t1, "T_horizon": th, "ode_space": ode_space}
                 for rv in rs for sh in shs for se in subs
             ]
             print(f"[Phase 3:cross_species] {mid} | jobs={len(sp_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-            with ProcessPoolExecutor(max_workers=args.workers) as pool:
-                df_sp = pd.DataFrame(list(pool.map(_run_cs_job, sp_jobs)))
+            df_sp = pd.DataFrame(_map_jobs(_run_cs_job, sp_jobs, args.workers))
             _atomic_to_csv(df_sp, cpath)
             parts.append(df_sp)
         df_cs = pd.concat(parts, ignore_index=True)
         _atomic_to_csv(df_cs, out_dir / "phase3_cross_species.csv")
-        plot_phase3_cross_species(df_cs, out_dir / "phase3_cross_species.png")
+        if not args.no_plot:
+            from openfec.plotting_phase3 import plot_phase3_cross_species
+
+            plot_phase3_cross_species(df_cs, out_dir / "phase3_cross_species.png")
         summary["cross_species_jobs"] = int(len(df_cs))
         summary["cross_species_conv_rate"] = round(float(df_cs["converged"].mean()), 4)
         n_traj = _export_sciml_trajectories(cs_models[:3] if smoke else cs_models, out_dir / "sciml_trajectories.npz", ode_space=ode_space)
@@ -522,12 +544,15 @@ def main(argv: list[str] | None = None) -> None:
         rs = [2.0, 20.0] if smoke else np.logspace(np.log10(0.2), np.log10(300.0), 10).tolist()
         shs = [0.4, 0.8] if smoke else np.linspace(0.2, 1.4, 8).tolist()
         dt, t0, t1, th = (0.05, -0.25, 1.25, 0.3) if smoke else (0.05, -0.2, 1.3, 0.3)
+        kcat_tag = f"_kcat{float(max_kcat_s1):g}" if max_kcat_s1 is not None else ""
         parts_dual: list[pd.DataFrame] = []
         for mid in dual_models:
-            cpath = ckpt_dir / f"cs_dual_{mid}_{ode_space}.csv"
+            cpath = ckpt_dir / f"cs_dual_{mid}_{ode_space}{kcat_tag}.csv"
             if cpath.exists() and not smoke:
                 parts_dual.append(pd.read_csv(cpath))
                 continue
+            # Pre-warm BiGG model cache in single process before spawning worker pools
+            load_bigg_model(mid)
             sp_jobs = [
                 {
                     "model_id": mid,
@@ -547,13 +572,15 @@ def main(argv: list[str] | None = None) -> None:
                 for sh in shs
             ]
             print(f"[Phase 3:cross_species_dual] {mid} | jobs={len(sp_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-            with ProcessPoolExecutor(max_workers=args.workers) as pool:
-                df_sp = pd.DataFrame(list(pool.map(_run_cs_dual_job, sp_jobs)))
+            df_sp = pd.DataFrame(_map_jobs(_run_cs_dual_job, sp_jobs, args.workers))
             _atomic_to_csv(df_sp, cpath)
             parts_dual.append(df_sp)
         df_dual = pd.concat(parts_dual, ignore_index=True)
         _atomic_to_csv(df_dual, out_dir / "phase3_cross_species_dual.csv")
-        plot_phase3_cross_species_dual(df_dual, out_dir / "phase3_cross_species_dual.png")
+        if not args.no_plot:
+            from openfec.plotting_phase3 import plot_phase3_cross_species_dual
+
+            plot_phase3_cross_species_dual(df_dual, out_dir / "phase3_cross_species_dual.png")
         summary["cross_species_dual_jobs"] = int(len(df_dual))
         summary["cross_species_dual_conv_rate"] = round(float(df_dual["converged"].mean()), 4)
         n_traj_dual = _export_sciml_trajectories_dual(
@@ -564,8 +591,7 @@ def main(argv: list[str] | None = None) -> None:
     if "ecoli_4d_cube" in mods:
         e_jobs = build_ecoli_4d_jobs(args.mode, ode_space=ode_space)
         print(f"[Phase 3:ecoli_4d_cube] jobs={len(e_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            df_4d = pd.DataFrame(list(pool.map(run_ecoli_4d_job, e_jobs)))
+        df_4d = pd.DataFrame(_map_jobs(run_ecoli_4d_job, e_jobs, args.workers))
         _atomic_to_csv(df_4d, out_dir / "phase3_ecoli_4d_cube.csv")
         summary["ecoli_4d_jobs"] = int(len(df_4d))
         summary["ecoli_4d_conv_rate"] = round(float(df_4d["converged"].mean()), 4)
@@ -573,8 +599,7 @@ def main(argv: list[str] | None = None) -> None:
     if "catpred_closedloop" in mods:
         cp_jobs = build_catpred_closedloop_jobs(args.mode, ode_space=ode_space)
         print(f"[Phase 3:catpred_closedloop] jobs={len(cp_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            df_cp = pd.DataFrame(list(pool.map(run_catpred_closedloop_job, cp_jobs)))
+        df_cp = pd.DataFrame(_map_jobs(run_catpred_closedloop_job, cp_jobs, args.workers))
         _atomic_to_csv(df_cp, out_dir / "phase3_catpred_closedloop.csv")
         summary["catpred_closedloop_jobs"] = int(len(df_cp))
         summary["catpred_closedloop_conv_rate"] = round(float(df_cp["converged"].mean()), 4)
@@ -582,8 +607,7 @@ def main(argv: list[str] | None = None) -> None:
     if "fiveway_closedloop" in mods:
         fw_jobs = build_fiveway_closedloop_jobs(args.mode, ode_space=ode_space, max_kcat_s1=max_kcat_s1)
         print(f"[Phase 3:fiveway_closedloop] jobs={len(fw_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            df_fw = pd.DataFrame(list(pool.map(run_fiveway_closedloop_job, fw_jobs)))
+        df_fw = pd.DataFrame(_map_jobs(run_fiveway_closedloop_job, fw_jobs, args.workers))
         _atomic_to_csv(df_fw, out_dir / "phase3_fiveway_closedloop.csv")
         summary["fiveway_closedloop_jobs"] = int(len(df_fw))
         summary["fiveway_closedloop_conv_rate"] = round(float(df_fw["converged"].mean()), 4)
@@ -591,8 +615,7 @@ def main(argv: list[str] | None = None) -> None:
     if "aux_ultra" in mods:
         au_jobs = build_aux_ultra_jobs(args.mode, ode_space=ode_space)
         print(f"[Phase 3:aux_ultra] jobs={len(au_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            df_au = pd.DataFrame(list(pool.map(run_aux_ultra_job, au_jobs)))
+        df_au = pd.DataFrame(_map_jobs(run_aux_ultra_job, au_jobs, args.workers))
         _atomic_to_csv(df_au, out_dir / "phase3_aux_ultra.csv")
         summary["aux_ultra_jobs"] = int(len(df_au))
         summary["aux_ultra_conv_rate"] = round(float(df_au["converged"].mean()), 4)
@@ -601,7 +624,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"[Phase 3:scalability] mode={args.mode} | ode_space={ode_space} | include_log={args.scalability_include_log}", flush=True)
         df_sc = _run_scalability_suite(args.mode, ode_space=ode_space, include_log=bool(args.scalability_include_log))
         _atomic_to_csv(df_sc, out_dir / "phase3_scalability.csv")
-        if not df_sc.empty:
+        if not df_sc.empty and not args.no_plot:
+            from openfec.plotting_phase3 import plot_phase3_scalability
+
             df_plot = df_sc[df_sc["ode_space"] == "linear"] if "ode_space" in df_sc.columns and (df_sc["ode_space"] == "linear").any() else df_sc
             plot_phase3_scalability(df_plot, out_dir / "phase3_scalability.png")
         summary["scalability_max_nv"] = int(df_sc["nv"].max()) if not df_sc.empty else 0
@@ -618,10 +643,12 @@ def main(argv: list[str] | None = None) -> None:
             for o in o2s for s in shs for r in rs for ep in pools
         ]
         print(f"[Phase 3:cobrak_threeway] jobs={len(ck_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            df_ck = pd.DataFrame(list(pool.map(_run_ck_job, ck_jobs)))
+        df_ck = pd.DataFrame(_map_jobs(_run_ck_job, ck_jobs, args.workers))
         _atomic_to_csv(df_ck, out_dir / "phase3_cobrak_threeway.csv")
-        plot_phase3_cobrak_threeway(df_ck, out_dir / "phase3_cobrak_threeway.png")
+        if not args.no_plot:
+            from openfec.plotting_phase3 import plot_phase3_cobrak_threeway
+
+            plot_phase3_cobrak_threeway(df_ck, out_dir / "phase3_cobrak_threeway.png")
         summary["cobrak_jobs"] = int(len(df_ck))
         summary["cobrak_backend"] = str(df_ck["cobrak_backend"].iloc[0]) if not df_ck.empty else "none"
 
@@ -641,10 +668,12 @@ def main(argv: list[str] | None = None) -> None:
             print(f"[Phase 3:cobrak_ich360] matched {n_matched}/{len(i360_jobs)} steady states from {args.reuse_ich360_steady}", flush=True)
             summary["cobrak_ich360_reused_steady"] = n_matched
         print(f"[Phase 3:cobrak_ich360] jobs={len(i360_jobs)} | ode_space={ode_space} | workers={args.workers}", flush=True)
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
-            df_i360 = pd.DataFrame(list(pool.map(run_ich360_three_generation_job, i360_jobs)))
+        df_i360 = pd.DataFrame(_map_jobs(run_ich360_three_generation_job, i360_jobs, args.workers))
         _atomic_to_csv(df_i360, out_dir / "phase3_cobrak_ich360.csv")
-        plot_phase3_cobrak_threeway(df_i360, out_dir / "phase3_cobrak_ich360.png")
+        if not args.no_plot:
+            from openfec.plotting_phase3 import plot_phase3_cobrak_threeway
+
+            plot_phase3_cobrak_threeway(df_i360, out_dir / "phase3_cobrak_ich360.png")
         summary["cobrak_ich360_jobs"] = int(len(df_i360))
         summary["cobrak_ich360_backend"] = str(df_i360["cobrak_backend"].iloc[0]) if not df_i360.empty else "none"
         summary["cobrak_ich360_conv_rate"] = round(float(df_i360["fec_converged"].mean()), 4) if not df_i360.empty else 0.0
@@ -652,12 +681,24 @@ def main(argv: list[str] | None = None) -> None:
     if args.include_phase12:
         for script_name in ("sweep_phase1.py", "sweep_phase2.py"):
             cmd = [sys.executable, str(ROOT / script_name), "--mode", args.mode, "--workers", str(args.workers)]
+            if args.no_plot:
+                cmd.append("--no-plot")
             print(f"[Phase 3:include_phase12] Running {' '.join(cmd)}", flush=True)
             subprocess.run(cmd, check=True, cwd=str(ROOT))
         summary["included_phase12"] = True
 
-    summary["total_jobs"] = sum(
-        int(summary.get(k, 0))
+    summary_path = out_dir / "phase3_summary.json"
+    merged_summary: dict[str, Any] = {}
+    if summary_path.exists() and set(mods) != set(ALL_PHASE3_TASKS):
+        try:
+            existing = json.loads(summary_path.read_text(encoding="utf-8"))
+            if isinstance(existing, dict):
+                merged_summary.update(existing)
+        except (OSError, json.JSONDecodeError):
+            pass
+    merged_summary.update(summary)
+    merged_summary["total_jobs"] = sum(
+        int(merged_summary.get(k, 0))
         for k in (
             "cross_species_jobs",
             "cross_species_dual_jobs",
@@ -669,9 +710,10 @@ def main(argv: list[str] | None = None) -> None:
             "cobrak_ich360_jobs",
         )
     )
-    _atomic_write_text(out_dir / "phase3_summary.json", json.dumps(summary, indent=2))
-    _write_hf_card(out_dir, summary)
-    print("[Phase 3] Done:", json.dumps(summary, indent=2))
+    _atomic_write_text(summary_path, json.dumps(merged_summary, indent=2))
+    if args.write_card:
+        _write_hf_card(out_dir, merged_summary)
+    print("[Phase 3] Done:", json.dumps(merged_summary, indent=2))
 
 
 if __name__ == "__main__":

@@ -5,20 +5,20 @@ Runs offline RDKit/schema QA across all curated tables in:
   - data/track2/
   - data/openbigg_kinetics/
 
-Optionally (--live) runs targeted live cross-verification via the installed
-`science` plugin wrappers (`pubchem_api.py` and `uniprot_tools.py`), and writes
-the full structured report to `results/biochem_qa_report.json`.
+Optionally (--live) runs targeted live cross-verification directly against the
+PubChem PUG-REST and UniProtKB REST APIs over HTTPS (stdlib urllib.request),
+and writes the full structured report to `results/biochem_qa_report.json`.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
-import shutil
-import subprocess
 import sys
-import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from openfec import __version__ as OPENFEC_VERSION
 from openfec.biochem_qa import (
     HAS_RDKIT,
     audit_concentration_table,
@@ -39,14 +40,9 @@ from openfec.biochem_qa import (
     validate_smiles,
 )
 
-SCIENCE_PLUGINS_DIR = Path(
-    os.environ.get(
-        "SCIENCE_SKILLS_DIR",
-        str(Path.home() / ".gemini" / "config" / "plugins" / "science" / "skills"),
-    )
-)
-PUBCHEM_SCRIPT = SCIENCE_PLUGINS_DIR / "pubchem_database" / "scripts" / "pubchem_api.py"
-UNIPROT_SCRIPT = SCIENCE_PLUGINS_DIR / "uniprot_database" / "scripts" / "uniprot_tools.py"
+USER_AGENT = f"OpenFEC-Bench/{OPENFEC_VERSION}"
+PUBCHEM_PUG_BASE = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name"
+UNIPROT_SEARCH_URL = "https://rest.uniprot.org/uniprotkb/search"
 
 # Representative & flagged metabolites to verify against PubChem PUG-REST
 PUBCHEM_AUDIT_TARGETS: list[tuple[str, str]] = [
@@ -81,12 +77,10 @@ UNIPROT_AUDIT_ACCESSIONS: list[str] = [
 ]
 
 
-def _find_uv() -> str | None:
-    uv = shutil.which("uv")
-    if uv:
-        return uv
-    candidate = Path.home() / ".local" / "bin" / ("uv.exe" if os.name == "nt" else "uv")
-    return str(candidate) if candidate.exists() else None
+def _http_get_text(url: str, *, timeout: int = 30) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", errors="replace")
 
 
 def run_offline_audit() -> dict[str, Any]:
@@ -165,49 +159,57 @@ def run_offline_audit() -> dict[str, Any]:
     return report
 
 
-def run_live_pubchem_audit(uv_bin: str) -> dict[str, Any]:
-    """Cross-verify key/flagged Track 2 metabolites against PubChem via science plugin."""
-    if not PUBCHEM_SCRIPT.exists():
-        return {"skipped": f"pubchem_api.py not found at {PUBCHEM_SCRIPT}"}
+def run_live_pubchem_audit(timeout: int = 30) -> dict[str, Any]:
+    """Cross-verify key/flagged Track 2 metabolites directly against PubChem PUG-REST."""
     ms_map = json.loads((ROOT / "data/track2/ecoli_core_mapping_summary.json").read_text(encoding="utf-8"))[
         "metabolite_smiles_map"
     ]
     rows: list[dict[str, Any]] = []
-    with tempfile.TemporaryDirectory() as tmpdir:
-        for met_id, query_name in PUBCHEM_AUDIT_TARGETS:
-            out_json = Path(tmpdir) / f"{met_id}.json"
-            cmd = [uv_bin, "run", "--no-project", str(PUBCHEM_SCRIPT), "resolve", "--name", query_name, "--output", str(out_json)]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
-            local_smi = ms_map.get(met_id, {}).get("smiles", "")
-            local_res = validate_smiles(local_smi)
-            entry: dict[str, Any] = {
-                "met_id": met_id,
-                "query_name": query_name,
-                "local_inchikey": local_res.inchikey,
-                "local_charge": local_res.formal_charge,
-                "local_unassigned_chiral": local_res.unassigned_chiral_centers,
-            }
-            if proc.returncode == 0 and out_json.exists():
-                payload = json.loads(out_json.read_text(encoding="utf-8"))
-                props = (payload.get("properties") or {}).get("PropertyTable", {}).get("Properties", [])
-                if props:
-                    p0 = props[0]
-                    pub_smi = p0.get("IsomericSMILES") or p0.get("SMILES") or p0.get("CanonicalSMILES") or ""
-                    pub_ik = p0.get("InChIKey")
-                    entry["pubchem_cid"] = p0.get("CID")
-                    entry["pubchem_inchikey"] = pub_ik
-                    entry["pubchem_smiles"] = pub_smi
-                    if local_res.inchikey and pub_ik:
-                        entry["connectivity_match"] = local_res.inchikey.split("-")[0] == pub_ik.split("-")[0]
-                        entry["stereo_match"] = local_res.inchikey.split("-")[:2] == pub_ik.split("-")[:2]
-                        entry["exact_inchikey_match"] = local_res.inchikey == pub_ik
-                else:
-                    entry["error"] = payload.get("error", "no_properties")
+    for idx, (met_id, query_name) in enumerate(PUBCHEM_AUDIT_TARGETS):
+        if idx > 0:
+            time.sleep(0.25)  # Respect PubChem PUG-REST 5 req/s guideline
+        local_smi = ms_map.get(met_id, {}).get("smiles", "")
+        local_res = validate_smiles(local_smi)
+        entry: dict[str, Any] = {
+            "met_id": met_id,
+            "query_name": query_name,
+            "local_inchikey": local_res.inchikey,
+            "local_charge": local_res.formal_charge,
+            "local_unassigned_chiral": local_res.unassigned_chiral_centers,
+        }
+        url = (
+            f"{PUBCHEM_PUG_BASE}/{urllib.parse.quote(query_name, safe='')}"
+            "/property/IsomericSMILES,CanonicalSMILES,InChIKey/JSON"
+        )
+        try:
+            payload = json.loads(_http_get_text(url, timeout=timeout))
+            props = payload.get("PropertyTable", {}).get("Properties", [])
+            if props:
+                p0 = props[0]
+                pub_smi = (
+                    p0.get("IsomericSMILES")
+                    or p0.get("SMILES")
+                    or p0.get("ConnectivitySMILES")
+                    or p0.get("CanonicalSMILES")
+                    or ""
+                )
+                pub_ik = p0.get("InChIKey")
+                entry["pubchem_cid"] = p0.get("CID")
+                entry["pubchem_inchikey"] = pub_ik
+                entry["pubchem_smiles"] = pub_smi
+                if local_res.inchikey and pub_ik:
+                    entry["connectivity_match"] = local_res.inchikey.split("-")[0] == pub_ik.split("-")[0]
+                    entry["stereo_match"] = local_res.inchikey.split("-")[:2] == pub_ik.split("-")[:2]
+                    entry["exact_inchikey_match"] = local_res.inchikey == pub_ik
             else:
-                entry["error"] = (proc.stderr or proc.stdout).strip()[:200]
-            rows.append(entry)
+                entry["error"] = "no_properties"
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+            entry["error"] = f"{type(exc).__name__}: {exc}"[:200]
+        rows.append(entry)
     return {
+        "source": "PubChem PUG-REST (direct HTTPS)",
         "n_queried": len(rows),
+        "n_errors": sum(1 for r in rows if "error" in r),
         "n_connectivity_mismatch": sum(1 for r in rows if r.get("connectivity_match") is False),
         "n_stereo_mismatch": sum(1 for r in rows if r.get("stereo_match") is False),
         "n_protonation_only_diff": sum(
@@ -217,23 +219,25 @@ def run_live_pubchem_audit(uv_bin: str) -> dict[str, Any]:
     }
 
 
-def run_live_uniprot_audit(uv_bin: str) -> dict[str, Any]:
-    """Cross-verify key & flagged enzymes against UniProtKB via science plugin."""
-    if not UNIPROT_SCRIPT.exists():
-        return {"skipped": f"uniprot_tools.py not found at {UNIPROT_SCRIPT}"}
+def run_live_uniprot_audit(timeout: int = 45) -> dict[str, Any]:
+    """Cross-verify key & flagged enzymes directly against UniProtKB REST API."""
     oprot = pd.read_csv(ROOT / "data/openbigg_kinetics/openbigg_unique_proteins.csv").set_index("uniprot_id")
     query = "accession:(" + " OR ".join(UNIPROT_AUDIT_ACCESSIONS) + ")"
-    cmd = [
-        uv_bin, "run", "--no-project", str(UNIPROT_SCRIPT), "search", query,
-        "--format", "tsv",
-        "--fields", "accession,reviewed,gene_primary,organism_id,ec,length,mass",
-        "--limit", str(len(UNIPROT_AUDIT_ACCESSIONS) + 5),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-    if proc.returncode != 0:
-        return {"error": (proc.stderr or proc.stdout).strip()[:300]}
+    params = urllib.parse.urlencode(
+        {
+            "query": query,
+            "format": "tsv",
+            "fields": "accession,reviewed,gene_primary,organism_id,ec,length,mass",
+            "size": str(len(UNIPROT_AUDIT_ACCESSIONS) + 5),
+        }
+    )
+    url = f"{UNIPROT_SEARCH_URL}?{params}"
+    try:
+        tsv_text = _http_get_text(url, timeout=timeout)
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {"source": "UniProtKB REST API (direct HTTPS)", "error": f"{type(exc).__name__}: {exc}"[:300]}
 
-    lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+    lines = [ln for ln in tsv_text.splitlines() if ln.strip()]
     live_map: dict[str, dict[str, Any]] = {}
     for ln in lines[1:]:
         parts = ln.split("\t")
@@ -241,7 +245,7 @@ def run_live_uniprot_audit(uv_bin: str) -> dict[str, Any]:
             continue
         acc, rev, gprim, taxid, ec, length, mass = parts[:7]
         live_map[acc.strip()] = {
-            "reviewed": rev.strip() == "reviewed",
+            "reviewed": rev.strip().lower() == "reviewed",
             "gene_primary": gprim.strip(),
             "organism_id": int(taxid.strip()) if taxid.strip().isdigit() else taxid.strip(),
             "ec_live": ec.strip(),
@@ -271,6 +275,7 @@ def run_live_uniprot_audit(uv_bin: str) -> dict[str, Any]:
         entries.append(rec)
 
     return {
+        "source": "UniProtKB REST API (direct HTTPS)",
         "n_queried": len(UNIPROT_AUDIT_ACCESSIONS),
         "n_found": sum(1 for e in entries if e["found_in_uniprot"]),
         "n_reviewed": sum(1 for e in entries if e.get("reviewed") is True),
@@ -283,20 +288,20 @@ def run_live_uniprot_audit(uv_bin: str) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Audit OpenFEC-Bench biochemical data integrity.")
-    parser.add_argument("--live", action="store_true", help="Also run live PubChem & UniProt verification via science plugin.")
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Also run live PubChem PUG-REST & UniProtKB REST API cross-verification over HTTPS.",
+    )
     parser.add_argument("--output", type=Path, default=ROOT / "results" / "biochem_qa_report.json")
     args = parser.parse_args()
 
     report = run_offline_audit()
     if args.live:
-        uv_bin = _find_uv()
-        if not uv_bin:
-            report["live_verification"] = {"error": "uv executable not found on PATH or ~/.local/bin"}
-        else:
-            report["live_verification"] = {
-                "pubchem": run_live_pubchem_audit(uv_bin),
-                "uniprot": run_live_uniprot_audit(uv_bin),
-            }
+        report["live_verification"] = {
+            "pubchem": run_live_pubchem_audit(),
+            "uniprot": run_live_uniprot_audit(),
+        }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")

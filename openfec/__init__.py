@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError, version as _pkg_version
 try:
     __version__ = _pkg_version("openfec-bench")
 except PackageNotFoundError:
-    __version__ = "0.1.0a0"
+    __version__ = "0.2.0"
 
 from .cobra_adapter import (
     build_ecoli_core_overflow,

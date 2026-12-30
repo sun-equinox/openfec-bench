@@ -48,8 +48,8 @@ def audit_inventory(phase3_dir: Path) -> dict[str, Any]:
     """Count exact unique rows across Phase 3 CSVs and flag summary overlap."""
     csv_files = sorted(phase3_dir.glob("*.csv"))
     counts = {p.name: int(len(pd.read_csv(p))) for p in csv_files}
-    # Phase 3 sweep rows exclude scalability metadata rows when computing the 55,883 figure,
-    # matching docs/RESULTS.md; report both total CSV rows and sweep-only unique rows clearly.
+    # Phase 3 sweep rows exclude scalability metadata rows when computing the 53,627 figure
+    # (53,977 including Track 2 five-way rows), matching docs/RESULTS.md; report both clearly.
     sweep_names = [
         "phase3_cross_species.csv",
         "phase3_ecoli_4d_cube.csv",
@@ -612,7 +612,12 @@ def render_markdown_zh(summary: dict[str, Any]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compute Phase 3 statistical rigor summary and report.")
     parser.add_argument("--phase3-dir", type=Path, default=ROOT / "results" / "phase3")
-    parser.add_argument("--json-out", type=Path, default=ROOT / "results" / "phase3" / "statistical_rigor_summary.json")
+    parser.add_argument(
+        "--json-out",
+        type=Path,
+        default=None,
+        help="Output JSON path (default: <phase3-dir>/statistical_rigor_summary.json).",
+    )
     parser.add_argument("--md-out", type=Path, default=ROOT / "docs" / "STATISTICAL_ANALYSIS.md")
     parser.add_argument("--md-zh-out", type=Path, default=ROOT / "docs" / "STATISTICAL_ANALYSIS.zh-CN.md")
     parser.add_argument("--n-boot", type=int, default=10000)
@@ -620,6 +625,7 @@ def main() -> None:
     args = parser.parse_args()
 
     p3 = args.phase3_dir
+    json_out = args.json_out if args.json_out is not None else (p3 / "statistical_rigor_summary.json")
     df_fw = pd.read_csv(p3 / "phase3_fiveway_closedloop.csv")
     df_csd = pd.read_csv(p3 / "phase3_cross_species_dual.csv")
     df_ich = pd.read_csv(p3 / "phase3_cobrak_ich360.csv")
@@ -635,13 +641,13 @@ def main() -> None:
         "scalability": analyze_scalability(df_sc, seed=args.seed),
     }
 
-    args.json_out.parent.mkdir(parents=True, exist_ok=True)
-    args.json_out.write_text(json.dumps(_sanitize_json(summary), indent=2) + "\n", encoding="utf-8")
+    json_out.parent.mkdir(parents=True, exist_ok=True)
+    json_out.write_text(json.dumps(_sanitize_json(summary), indent=2) + "\n", encoding="utf-8")
     args.md_out.parent.mkdir(parents=True, exist_ok=True)
     args.md_out.write_text(render_markdown(summary), encoding="utf-8")
     args.md_zh_out.parent.mkdir(parents=True, exist_ok=True)
     args.md_zh_out.write_text(render_markdown_zh(summary), encoding="utf-8")
-    print(f"Wrote {args.json_out}, {args.md_out}, and {args.md_zh_out}")
+    print(f"Wrote {json_out}, {args.md_out}, and {args.md_zh_out}")
 
 
 if __name__ == "__main__":

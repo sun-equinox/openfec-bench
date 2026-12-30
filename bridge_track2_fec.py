@@ -30,7 +30,6 @@ from openfec.phase3_extra import (
     load_gotenzymes2_kinetics,
     load_ich360_kinetics,
 )
-from openfec.plotting_track2 import plot_track2_fiveway, plot_track2_threeway
 
 _R_GRID = np.logspace(np.log10(0.2), np.log10(300.0), 10).tolist()
 _BASE_CACHE: dict[str, tuple[Any, dict[str, float]]] = {}
@@ -231,13 +230,16 @@ def _run_job(job: dict[str, Any]) -> dict[str, Any]:
     if "nadh_c" in mi:
         q_diag[mi["nadh_c"]] = 0.3
     r_diag = np.full(sys_obj.nu, float(job["R_scale"]), dtype=float)
+    ode_space = str(job.get("ode_space", "linear"))
     res = simulate_fec(
-        sys_obj, Q=q_diag, R=r_diag, t_init=-0.5, t_end=3.0, dt=0.025, T_horizon=0.5, t_disturb=0.0, key_state_idx=mi["atp_c"]
+        sys_obj, Q=q_diag, R=r_diag, t_init=-0.5, t_end=3.0, dt=0.025, T_horizon=0.5, t_disturb=0.0,
+        key_state_idx=mi["atp_c"], ode_space=ode_space,
     )
     m = res["metrics"]
     return {
         "regime": job["regime"],
         "draw_id": job["draw_id"],
+        "ode_space": ode_space,
         "R_scale": float(job["R_scale"]),
         "converged": bool(m["converged"]),
         "atp_min": float(m["key_state_min_post"]),
@@ -259,6 +261,8 @@ def run_fiveway_track2(
     workers: int = 1,
     r_grid: list[float] | None = None,
     is_synthetic: bool = False,
+    ode_space: str = "linear",
+    no_plot: bool = False,
 ) -> dict[str, Any]:
     """Run 5-way comparison on e_coli_core: Ideal vs MC vs iCH360 Exp vs CatPred ± UQ vs GotEnzymes2."""
     t0 = time.perf_counter()
@@ -278,15 +282,15 @@ def run_fiveway_track2(
 
     jobs: list[dict[str, Any]] = []
     for rv in grid:
-        jobs.append({"regime": "ideal_ha1", "draw_id": -1, "R_scale": rv, "rows": []})
-        jobs.append({"regime": "ich360_exp_ref", "draw_id": -1, "R_scale": rv, "rows": ich_ref_rows})
-        jobs.append({"regime": "ich360_exp_all", "draw_id": -1, "R_scale": rv, "rows": ich_all_rows})
-        jobs.append({"regime": "catpred_mean", "draw_id": -1, "R_scale": rv, "rows": catpred_km_rows})
-        jobs.append({"regime": "gotenzymes2", "draw_id": -1, "R_scale": rv, "rows": ge2_rows})
+        jobs.append({"regime": "ideal_ha1", "draw_id": -1, "R_scale": rv, "rows": [], "ode_space": ode_space})
+        jobs.append({"regime": "ich360_exp_ref", "draw_id": -1, "R_scale": rv, "rows": ich_ref_rows, "ode_space": ode_space})
+        jobs.append({"regime": "ich360_exp_all", "draw_id": -1, "R_scale": rv, "rows": ich_all_rows, "ode_space": ode_space})
+        jobs.append({"regime": "catpred_mean", "draw_id": -1, "R_scale": rv, "rows": catpred_km_rows, "ode_space": ode_space})
+        jobs.append({"regime": "gotenzymes2", "draw_id": -1, "R_scale": rv, "rows": ge2_rows, "ode_space": ode_space})
     for d in range(n_uncert_draws):
         drows = _sample_rows(catpred_km_rows, v_ref_map, seed=9500 + d)
         for rv in grid:
-            jobs.append({"regime": "catpred_uq", "draw_id": d, "R_scale": rv, "rows": drows})
+            jobs.append({"regime": "catpred_uq", "draw_id": d, "R_scale": rv, "rows": drows, "ode_space": ode_space})
 
     if workers > 1:
         with ProcessPoolExecutor(max_workers=workers) as pool:
@@ -337,15 +341,19 @@ def run_fiveway_track2(
             qd[mi["nadh_c"]] = 0.3
         out = simulate_fec(
             s, Q=qd, R=np.full(s.nu, r_rep), t_init=-0.5, t_end=3.0, dt=0.025, T_horizon=0.5, t_disturb=0.0,
-            key_state_idx=mi["atp_c"],
+            key_state_idx=mi["atp_c"], ode_space=ode_space,
         )
         traj_bundle[lbl] = {"t": out["t"], "atp": out["x"][mi["atp_c"], :]}
 
     fig_path = out_dir / "track2_fiveway_pareto.png"
-    plot_track2_fiveway(df_res, df_mc, df_elast_comp, traj_bundle, fig_path, is_synthetic=is_synthetic)
+    if not no_plot:
+        from openfec.plotting_track2 import plot_track2_fiveway
+
+        plot_track2_fiveway(df_res, df_mc, df_elast_comp, traj_bundle, fig_path, is_synthetic=is_synthetic)
 
     summary = {
         "mode": "fiveway",
+        "ode_space": ode_space,
         "synthetic": bool(is_synthetic),
         "n_applied_pairs": {
             "ich360_exp_ref": len(ich_ref_rows),
@@ -371,6 +379,8 @@ def main() -> None:
     p.add_argument("--x-mode", choices=["phys", "uniform"], default="phys")
     p.add_argument("--n-uncert-draws", type=int, default=30)
     p.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
+    p.add_argument("--ode-space", choices=["linear", "log"], default="linear", help="ODE integration space (default: linear).")
+    p.add_argument("--no-plot", action="store_true", help="Skip generating matplotlib PNG figures.")
     p.add_argument("--dry-run-synthetic", action="store_true")
     p.add_argument("--fiveway", action="store_true", help="Run 5-way comparison (Ideal vs MC vs iCH360 Exp vs CatPred ± UQ vs GotEnzymes2)")
     args = p.parse_args()
@@ -394,6 +404,8 @@ def main() -> None:
             n_uncert_draws=args.n_uncert_draws,
             workers=args.workers,
             is_synthetic=args.dry_run_synthetic,
+            ode_space=args.ode_space,
+            no_plot=args.no_plot,
         )
         print(
             f"[Track2 Five-Way] Done in {summary['elapsed_sec']}s | conv={summary['converged_rate']*100:.1f}% | jobs={summary['total_jobs']}",
@@ -409,18 +421,24 @@ def main() -> None:
 
     jobs: list[dict[str, Any]] = []
     for rv in _R_GRID:
-        jobs.append({"regime": "catpred_km_only", "draw_id": -1, "R_scale": rv, "rows": km_only_rows})
-        jobs.append({"regime": "catpred_km_kcat", "draw_id": -1, "R_scale": rv, "rows": full_rows})
-        jobs.append({"regime": "catpred_km_kcat_allo", "draw_id": -1, "R_scale": rv, "rows": full_rows})
+        jobs.append({"regime": "catpred_km_only", "draw_id": -1, "R_scale": rv, "rows": km_only_rows, "ode_space": args.ode_space})
+        jobs.append({"regime": "catpred_km_kcat", "draw_id": -1, "R_scale": rv, "rows": full_rows, "ode_space": args.ode_space})
+        jobs.append({"regime": "catpred_km_kcat_allo", "draw_id": -1, "R_scale": rv, "rows": full_rows, "ode_space": args.ode_space})
     for d in range(args.n_uncert_draws):
         drows = _sample_rows(full_rows, v_ref_map, seed=9000 + d)
         for rv in _R_GRID:
-            jobs.append({"regime": "catpred_uncert", "draw_id": d, "R_scale": rv, "rows": drows})
+            jobs.append({"regime": "catpred_uncert", "draw_id": d, "R_scale": rv, "rows": drows, "ode_space": args.ode_space})
 
-    print(f"[Track2 Bridge] jobs={len(jobs)} | workers={args.workers} | synthetic={args.dry_run_synthetic}", flush=True)
+    print(
+        f"[Track2 Bridge] jobs={len(jobs)} | ode_space={args.ode_space} | workers={args.workers} | synthetic={args.dry_run_synthetic}",
+        flush=True,
+    )
     t0 = time.perf_counter()
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(_run_job, jobs))
+    if args.workers <= 1:
+        results = [_run_job(j) for j in jobs]
+    else:
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            results = list(pool.map(_run_job, jobs))
     df_res = pd.DataFrame(results)
     df_res.to_csv(out_dir / "track2_threeway_metrics.csv", index=False)
 
@@ -440,30 +458,49 @@ def main() -> None:
         qd[mi["atp_c"]] = 1.0
         if "nadh_c" in mi:
             qd[mi["nadh_c"]] = 0.3
-        out = simulate_fec(s, Q=qd, R=np.full(s.nu, r_rep), t_init=-0.5, t_end=3.0, dt=0.025, T_horizon=0.5, t_disturb=0.0, key_state_idx=mi["atp_c"])
+        out = simulate_fec(
+            s, Q=qd, R=np.full(s.nu, r_rep), t_init=-0.5, t_end=3.0, dt=0.025, T_horizon=0.5, t_disturb=0.0,
+            key_state_idx=mi["atp_c"], ode_space=args.ode_space,
+        )
         traj_bundle[lbl] = {"t": out["t"], "atp": out["x"][mi["atp_c"], :]}
 
-    df_mc = pd.read_csv(args.mc_csv)
-    fig_path = out_dir / "track2_threeway_pareto.png"
-    plot_track2_threeway(df_res, df_mc, df_km_agg, traj_bundle, fig_path, is_synthetic=args.dry_run_synthetic)
+    if args.mc_csv.exists():
+        df_mc = pd.read_csv(args.mc_csv)
+    else:
+        print(
+            f"[WARN] Phase 2 MC CSV not found at {args.mc_csv}; proceeding without MC reference band.",
+            file=sys.stderr,
+        )
+        df_mc = pd.DataFrame(columns=["converged", "is_baseline", "R_scale", "control_effort", "atp_undershoot"])
 
-    mc_ens = df_mc[(df_mc["converged"] == True) & (df_mc["is_baseline"] == False)]
-    p05 = mc_ens.groupby("R_scale")["atp_undershoot"].quantile(0.05)
-    p95 = mc_ens.groupby("R_scale")["atp_undershoot"].quantile(0.95)
+    fig_path = out_dir / "track2_threeway_pareto.png"
+    if not args.no_plot:
+        from openfec.plotting_track2 import plot_track2_threeway
+
+        plot_track2_threeway(df_res, df_mc, df_km_agg, traj_bundle, fig_path, is_synthetic=args.dry_run_synthetic)
+
+    mc_ens = df_mc[(df_mc["converged"] == True) & (df_mc["is_baseline"] == False)] if not df_mc.empty else df_mc
+    p05 = mc_ens.groupby("R_scale")["atp_undershoot"].quantile(0.05) if not mc_ens.empty else pd.Series(dtype=float)
+    p95 = mc_ens.groupby("R_scale")["atp_undershoot"].quantile(0.95) if not mc_ens.empty else pd.Series(dtype=float)
     cp_ok = df_res[(df_res["regime"] == "catpred_km_kcat") & (df_res["converged"] == True)]
-    in_band = 0
-    for _, row in cp_ok.iterrows():
-        nearest_r = min(p05.index, key=lambda x: abs(x - row["R_scale"]))
-        if p05[nearest_r] <= row["atp_undershoot"] <= p95[nearest_r]:
-            in_band += 1
+    if p05.empty:
+        pct_in_band: float | None = None
+    else:
+        in_band = 0
+        for _, row in cp_ok.iterrows():
+            nearest_r = min(p05.index, key=lambda x: abs(x - row["R_scale"]))
+            if p05[nearest_r] <= row["atp_undershoot"] <= p95[nearest_r]:
+                in_band += 1
+        pct_in_band = round(100.0 * in_band / max(1, len(cp_ok)), 1)
     summary = {
+        "ode_space": args.ode_space,
         "synthetic": bool(args.dry_run_synthetic),
         "isozyme_agg": args.isozyme_agg,
         "x_mode": args.x_mode,
         "n_mapped_km_pairs": int(len(df_km_agg)),
         "mean_mm_elasticity": float(df_km_agg["eps_mm"].mean()) if not df_km_agg.empty else float("nan"),
         "converged_rate": float(df_res["converged"].mean()),
-        "pct_catpred_in_mc_5_95": round(100.0 * in_band / max(1, len(cp_ok)), 1),
+        "pct_catpred_in_mc_5_95": pct_in_band,
         "total_jobs": int(len(df_res)),
         "elapsed_sec": round(time.perf_counter() - t0, 2),
         "figure": str(fig_path),

@@ -60,7 +60,7 @@ All files listed below are staged by `scripts/pack_hf_release.py` and verified i
 - `sciml_trajectories_dual.npz` — `28` representative dual-track closed-loop trajectories (`14` species × `{topology, gotenzymes2}`).
 
 ### 3. Summaries, Validation & Figures (`data/`, `figures/`)
-- JSON summaries (`data/`): `phase3_summary.json`, `phase3_stage2_summary.json`, `track2_summary.json`, `track2_fiveway_summary.json`, `exp_validation_summary.json`.
+- JSON summaries (`data/`): `phase3_summary.json`, `phase3_stage2_summary.json`, `track2_summary.json`, `track2_fiveway_summary.json`, `exp_validation_summary.json`, `statistical_rigor_summary.json`.
 - Figures (`figures/`): `phase3_scalability.png`, `phase3_cobrak_ich360.png`, `phase3_cobrak_threeway.png`, `phase3_cross_species.png`, `phase3_cross_species_dual.png`, `track2_fiveway_pareto.png`, `track2_threeway_pareto.png`, `exp_validation_anchoring.png`.
 - Integrity manifest: `manifest.json` records `version`, `status`, byte sizes, CSV row counts, and SHA-256 checksums for every staged file.
 
@@ -68,10 +68,10 @@ All files listed below are staged by `scripts/pack_hf_release.py` and verified i
 
 ## Column Glossary
 
-Core columns shared across dynamic sweep tables:
+Core columns shared across dynamic sweep tables (derived from `simulate_fec`'s `res["metrics"]` dict, whose raw keys are `converged`, `max_slack`, `max_x_min_violation`, `key_state_min_post`, `key_state_p2p_post`, `settling_time_2pct`, `control_effort`):
 - `converged` / `fec_converged`: boolean; `True` if every MPC QP step was feasible and ODE integration completed without abort.
-- `control_effort` / `fec_control_effort`: accumulated weighted control cost over the post-disturbance window.
-- `atp_undershoot` / `key_undershoot`: `1 - min(x_key / x_key,ref)` over the post-disturbance window.
+- `control_effort` / `fec_control_effort`: integrated squared log-control rate $\sum (\Delta \log u / \Delta t)^2 \Delta t$ over all valid simulation steps.
+- `atp_undershoot` / `key_undershoot`: derived as `1 - key_state_min_post` over the post-disturbance window (equals `1 - min(x_key / x_key,ref)` when `x_ref = 1`, as in `from_cobra` models).
 - `settling_time_2pct` / `fec_settling_time`: post-disturbance time until the key state stays within `2%` of its reference.
 - `max_slack` / `fec_max_slack`: maximum QP constraint slack used during simulation.
 - `R_scale`: scalar weight multiplying the control-cost matrix `R`.
@@ -113,10 +113,12 @@ print("Trajectory keys:", len(traj.files), traj.files[:5])
 ## Citation & License
 
 ```bibtex
-@misc{openfecbench2026v02,
-  title  = {OpenFEC-Bench (v0.2.0): Dynamic Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
+@misc{openfecbench2026,
+  author = {Sun, Rui},
+  title  = {OpenFEC-Bench: Closed-Loop Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
   year   = {2026},
-  note   = {First release; under active development and validation.}
+  url    = {https://github.com/sun-equinox/openfec-bench},
+  note   = {Version 0.2.0; under active development and validation.}
 }
 ```
 

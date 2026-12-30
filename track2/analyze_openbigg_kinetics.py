@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,10 +17,23 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from openfec.plotting_openbigg import plot_disagreement_atlas, plot_ood_benchmark
-
 DATA_DIR = ROOT / "data" / "openbigg_kinetics"
 MODELS = ("CatPred", "UniKP", "CataPro", "EITLEM")
+
+
+def _sanitize_json(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    if isinstance(obj, (np.floating, float)):
+        v = float(obj)
+        return None if (math.isnan(v) or math.isinf(v)) else v
+    if isinstance(obj, (np.integer, int)):
+        return int(obj)
+    if isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    return obj
 
 
 def compute_regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
@@ -105,7 +119,7 @@ def _make_synthetic_preds(df_km: pd.DataFrame, df_eval_km: pd.DataFrame, seed: i
 
 def _write_hf_dataset_card(out_dir: Path, summary: dict[str, Any]) -> None:
     card = f"""---
-license: cc-by-4.0
+license: other
 task_categories:
 - tabular-regression
 tags:
@@ -133,6 +147,12 @@ def main() -> None:
     p.add_argument("--preds-dir", type=Path, default=ROOT / "results" / "openbigg_kinetics" / "raw_preds")
     p.add_argument("--out-dir", type=Path, default=None)
     p.add_argument("--dry-run-synthetic", action="store_true")
+    p.add_argument("--no-plot", action="store_true", help="Skip generating matplotlib PNG figures.")
+    p.add_argument(
+        "--write-card",
+        action="store_true",
+        help="Opt-in: write minimal dataset_card_README.md stub into --out-dir (disabled by default to preserve curated cards).",
+    )
     args = p.parse_args()
 
     out_dir = args.out_dir or (ROOT / "results" / ("openbigg_dryrun" if args.dry_run_synthetic else "openbigg_kinetics"))
@@ -215,24 +235,32 @@ def main() -> None:
         if len(valid) >= 10 and valid["cross_model_std"].std() > 1e-12:
             dis_rho = round(float(spearmanr(valid["sd_epistemic"], valid["cross_model_std"])[0]), 4)
 
-    plot_ood_benchmark(df_lb, df_eval_merged, out_dir / "openbigg_ood_benchmark.png", is_synthetic=args.dry_run_synthetic)
-    plot_disagreement_atlas(df_cons, out_dir / "openbigg_disagreement_atlas.png", is_synthetic=args.dry_run_synthetic)
+    if not args.no_plot:
+        from openfec.plotting_openbigg import plot_disagreement_atlas, plot_ood_benchmark
 
-    summary = {
-        "synthetic": bool(args.dry_run_synthetic),
-        "n_openbigg_km_pairs": int(len(df_cons)),
-        "n_openbigg_kcat_pairs": int(len(df_kc_cons)),
-        "n_eval_km_pairs": int(len(df_eval_merged)),
-        "n_eval_kcat_pairs": int(len(df_eval_kc_merged)),
-        "outlier_pct": round(100.0 * float(df_cons["outlier_flag"].mean()), 2),
-        "epistemic_err_spearman": err_rho,
-        "kcat_epistemic_err_spearman": kc_err_rho,
-        "epistemic_disagree_spearman": dis_rho,
-        "models_present": sorted(df_open_preds["model_name"].unique().tolist()),
-    }
-    (out_dir / "openbigg_analysis_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    _write_hf_dataset_card(out_dir, summary)
-    print("[Analyze] Summary:", json.dumps(summary, indent=2))
+        plot_ood_benchmark(df_lb, df_eval_merged, out_dir / "openbigg_ood_benchmark.png", is_synthetic=args.dry_run_synthetic)
+        plot_disagreement_atlas(df_cons, out_dir / "openbigg_disagreement_atlas.png", is_synthetic=args.dry_run_synthetic)
+
+    summary = _sanitize_json(
+        {
+            "synthetic": bool(args.dry_run_synthetic),
+            "n_openbigg_km_pairs": int(len(df_cons)),
+            "n_openbigg_kcat_pairs": int(len(df_kc_cons)),
+            "n_eval_km_pairs": int(len(df_eval_merged)),
+            "n_eval_kcat_pairs": int(len(df_eval_kc_merged)),
+            "outlier_pct": round(100.0 * float(df_cons["outlier_flag"].mean()), 2),
+            "epistemic_err_spearman": err_rho,
+            "kcat_epistemic_err_spearman": kc_err_rho,
+            "epistemic_disagree_spearman": dis_rho,
+            "models_present": sorted(df_open_preds["model_name"].unique().tolist()),
+        }
+    )
+    (out_dir / "openbigg_analysis_summary.json").write_text(
+        json.dumps(summary, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    if args.write_card:
+        _write_hf_dataset_card(out_dir, summary)
+    print("[Analyze] Summary:", json.dumps(summary, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

@@ -56,6 +56,12 @@ def main() -> None:
     parser.add_argument("--disturbance", default="R_demand", help="Active reaction ID to perturb (e.g. ATPM).")
     parser.add_argument("--key-state", default="b_c", help="Cytosolic metabolite ID tracked for settling metrics.")
     parser.add_argument("--shock", type=float, default=0.5, help="Fractional disturbance step (default: 0.5).")
+    parser.add_argument(
+        "--ode-space",
+        choices=("linear", "log"),
+        default="log",
+        help="ODE state coordinates for integration (default: log, recommended for GEMs).",
+    )
     args = parser.parse_args()
 
     model = build_synthetic_model() if args.model is None else args.model
@@ -65,7 +71,24 @@ def main() -> None:
         disturbance_reactions=(args.disturbance,),
         disturbance_step=args.shock,
     )
-    key_idx = sys_obj.metadata["state_index"].get(args.key_state, 0)
+    # Optional: overlay experimental or ML-predicted kinetics (K_m, k_cat, allostery):
+    # from openfec.kinetics import apply_kinetic_table
+    # sys_obj = apply_kinetic_table(sys_obj, [{"reaction_id": "R_convert", "substrate_id": "a_c", "km_mM": 0.5, "x_mM": 1.0}])
+
+    state_index = sys_obj.metadata["state_index"]
+    if args.key_state in state_index:
+        key_idx = state_index[args.key_state]
+        tracked_state = args.key_state
+    else:
+        sample_ids = list(state_index.keys())[:8]
+        tracked_state = sys_obj.state_names[0]
+        key_idx = 0
+        print(
+            f"[WARN] --key-state '{args.key_state}' not found in model state_index "
+            f"(available sample: {sample_ids}); falling back to index 0 ('{tracked_state}').",
+            file=sys.stderr,
+        )
+
     res = simulate_fec(
         sys_obj,
         Q=np.full(sys_obj.nx, 0.1),
@@ -76,12 +99,16 @@ def main() -> None:
         T_horizon=0.3,
         key_state_idx=key_idx,
         discretization="implicit_euler",
+        ode_space=args.ode_space,
     )
     m = res["metrics"]
-    print(f"Model: {sys_obj.name} (nx={sys_obj.nx}, nv={sys_obj.nv}, nu={sys_obj.nu})")
+    st = m["settling_time_2pct"]
+    st_str = f"{st:.4f}" if np.isfinite(st) else str(st)
+    print(f"Model: {sys_obj.name} (nx={sys_obj.nx}, nv={sys_obj.nv}, nu={sys_obj.nu}, ode_space={args.ode_space})")
     print(
-        f"converged={m['converged']}  control_effort={m['control_effort']:.4f}  "
-        f"settling_time_2pct={m['settling_time_2pct']}  max_slack={m['max_slack']:.2e}"
+        f"tracked_state={tracked_state}  converged={m['converged']}  "
+        f"control_effort={m['control_effort']:.4f}  settling_time_2pct={st_str}  "
+        f"max_slack={m['max_slack']:.2e}"
     )
 
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from ._mpl_style import ensure_agg_backend, save_figure
@@ -12,6 +11,8 @@ from ._mpl_style import ensure_agg_backend, save_figure
 
 def plot_phase3_cross_species(df_cs: pd.DataFrame, out_path: str | Path) -> None:
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(13.0, 5.0))
     ok = df_cs[df_cs["converged"] == True].copy()
 
@@ -51,6 +52,8 @@ def plot_phase3_cross_species(df_cs: pd.DataFrame, out_path: str | Path) -> None
 
 def plot_phase3_scalability(df_sc: pd.DataFrame, out_path: str | Path) -> None:
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.8))
     ok = df_sc[df_sc["nv"] > 0].sort_values("nv").copy()
 
@@ -100,6 +103,8 @@ def plot_phase3_scalability(df_sc: pd.DataFrame, out_path: str | Path) -> None:
 
 def plot_phase3_cobrak_threeway(df_ck: pd.DataFrame, out_path: str | Path) -> None:
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 3, figsize=(15.0, 4.7))
     o2s = sorted(df_ck["o2_cap"].unique())
     shs = sorted(df_ck["atpm_shock_frac"].unique())
@@ -131,6 +136,8 @@ def plot_phase3_cobrak_threeway(df_ck: pd.DataFrame, out_path: str | Path) -> No
 def plot_phase3_cross_species_dual(df_dual: pd.DataFrame, out_path: str | Path) -> None:
     """Plot dual-track comparison: Topology (HA=1) vs GotEnzymes2 + Park/Bennett across BiGG species."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 3, figsize=(16.0, 5.2))
     ok = df_dual[df_dual["converged"] == True].copy()
 

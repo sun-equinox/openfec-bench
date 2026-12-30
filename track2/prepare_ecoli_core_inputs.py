@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -11,12 +12,12 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from openfec import __version__ as OPENFEC_VERSION
 from openfec.cobra_adapter import build_ecoli_core_overflow, load_cobra_model
 from track2.ecoli_core_constants import (
     COMPLEX_CATALYTIC_SUBUNIT,
@@ -52,7 +53,7 @@ OUT_COLUMNS = [
 ]
 
 
-def fetch_uniprot_ecoli_map(session: requests.Session) -> dict[str, dict[str, Any]]:
+def fetch_uniprot_ecoli_map(session: Any) -> dict[str, dict[str, Any]]:
     """Fetch reviewed E. coli K-12 MG1655 proteome once and index by b-number."""
     resp = session.get(UNIPROT_STREAM_URL, timeout=90)
     resp.raise_for_status()
@@ -83,7 +84,7 @@ def fetch_uniprot_ecoli_map(session: requests.Session) -> dict[str, dict[str, An
     return by_bnum
 
 
-def _pubchem_smiles_from_url(session: requests.Session, url: str) -> str | None:
+def _pubchem_smiles_from_url(session: Any, url: str) -> str | None:
     try:
         resp = session.get(url, timeout=15)
         if resp.status_code != 200:
@@ -105,7 +106,7 @@ def _as_list(val: Any) -> list[str]:
     return [str(v) for v in val] if isinstance(val, (list, tuple)) else [str(val)]
 
 
-def resolve_metabolite_smiles(met: Any, session: requests.Session) -> tuple[str, str]:
+def resolve_metabolite_smiles(met: Any, session: Any) -> tuple[str, str]:
     """Resolve canonical SMILES via PubChem (name/SID/ChEBI), with curated BiGG fallback."""
     bigg_id = re.sub(r"_[ce]$", "", met.id)
     ann = dict(met.annotation)
@@ -198,8 +199,26 @@ def select_genes_for_rxn(rid: str, rxn: Any, gpr: str) -> tuple[str, list[tuple[
     return "single", [(gids[0], True)]
 
 
-def main() -> None:
-    out_dir = ROOT / "data" / "track2"
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description="Prepare CatPred-ready Km and kcat CSV inputs for E. coli core (Track 2 Step 1)."
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=ROOT / "data" / "track2",
+        help="Output directory for ecoli_core_{km,kcat}_input.csv and mapping summary.",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        import requests
+    except ImportError as exc:
+        raise ImportError(
+            'requests is required to fetch UniProt/PubChem data; install with `pip install -e ".[data]"`.'
+        ) from exc
+
+    out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     model = load_cobra_model("e_coli_core")
     active_info, mets_needed = collect_active_reactions(model)
@@ -207,7 +226,7 @@ def main() -> None:
     print(f"[Track2] Unique reactant metabolites to resolve: {len(mets_needed)}")
 
     session = requests.Session()
-    session.headers.update({"User-Agent": "OpenFEC-Bench/0.2 (research)"})
+    session.headers.update({"User-Agent": f"OpenFEC-Bench/{OPENFEC_VERSION} (research)"})
 
     t0 = time.perf_counter()
     uniprot_map = fetch_uniprot_ecoli_map(session)

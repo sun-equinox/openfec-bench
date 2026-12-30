@@ -2,6 +2,8 @@
 
 **Language / 语言**: **English** | [简体中文](GCP_V02_RERUN_PLAN.zh-CN.md)
 
+> **Maintainer Runbook Note**: This document is an internal maintainer runbook recording the exact GCP environment used to regenerate `v0.2.0` (including local proxy `127.0.0.1:10808`, zone `us-west1-b`, persistent instance `gcp-us-west1`, and personal `$250` cost cap). External users reproducing the suite on their own cloud or HPC host should adapt the proxy, zone/region, instance names, and budget guards to their own environment (or invoke `scripts/run_gcp_v02_rerun.sh` directly on any Linux host).
+
 Operational runbook for refreshing the full **OpenFEC-Bench v0.2** benchmark on a temporary Google Cloud Platform (GCP) compute VM after the `core.py` Jacobian/MPC fixes (`e68be28`), log-space ODE option (`ode_space="log"`), Track 2 `nadh` CatPred delta patch, and P2 true nonlinear `COBRA-k` IPOPT NLP support for `e_coli_core`.
 
 > **Safety & Budget Policy**
@@ -107,7 +109,7 @@ ssh @SSH_OPTS "$env:USERNAME@$VM_IP" "tail -n 40 ~/v02_rerun.log"
 
 | Stage / Artifact | Sweep Task (`--tasks`) | Expected Rows | Est. Wall Time (16 vCPU) | Notes |
 |---|---|---:|---:|---|
-| **Stage 0:** CatPred CPU NADH deltas + refresh | `--run-catpred-delta` | 7+7 (Track 2) + 156+156 (OpenBiGG) | ~15–25 min | Separate `catpred-cpu` env; filters wildcard `*` (10 OpenBiGG `kcat` rows); refreshes `openbigg_kinetics` consensus & `track2` FEC |
+| **Stage 0:** CatPred CPU NADH deltas + refresh | `--run-catpred-delta` | 7+7 (Track 2) + 156+156 raw / 156+146 valid (OpenBiGG) | ~15–25 min | Separate `catpred-cpu` env; `156+156` raw delta input rows yield `156+146` valid predictions after filtering `10` OpenBiGG `kcat` rows containing wildcard `*` residues; refreshes `openbigg_kinetics` consensus & `track2` FEC |
 | `phase3_cross_species.csv` + `sciml_trajectories.npz` | `cross_species` | 5,600 (14×400) | ~12–20 min | Clean uniform grid (v0.1 had 7,856 due to 3 legacy 1,152-row checkpoints); 14 trajectories |
 | `phase3_cross_species_dual.csv` + `sciml_trajectories_dual.npz` | `cross_species_dual` | 2,240 (14×2×80) | ~8–14 min | Topology vs GotEnzymes2 (Km-only elasticity); 28 trajectories (`ode_space=log` fixes `iSB619`/`iIT341`/`iYO844`) |
 | `phase3_ecoli_4d_cube.csv` | `ecoli_4d_cube` | 18,000 | ~12–18 min | 6 O2 × 15 shocks × 20 R × 10 `sub_e` |
@@ -118,7 +120,7 @@ ssh @SSH_OPTS "$env:USERNAME@$VM_IP" "tail -n 40 ~/v02_rerun.log"
 | `phase3_cobrak_threeway.csv` (P2) | `cobrak_threeway` | 486 | ~30–45 min | True nonlinear `IPOPT 3.14.20 + MUMPS` NLP on `e_coli_core` using `ecoli_core_drg0.json` + `ecoli_core_variability_dict.json` |
 | `phase3_cobrak_ich360.csv` | `cobrak_ich360` | 126 | ~2 min (reuse) / ~16 min (fresh) | `--reuse-ich360-steady` preserves verified `126/126` IPOPT steady states, refreshes dynamic FEC-MPC |
 | `statistical_rigor_summary.json` + `docs/STATISTICAL_ANALYSIS.md` | `compute_benchmark_stats.py` | — | ~1–2 min | 10,000-resample bootstrap CIs & FDR-adjusted tests |
-| **Total (Stage 0 + Tier B + P2)** | **All** | **7+7 + 156+156 delta + 53,627 sweep** | **~2.2–3.3 hr** | On-demand `c2d-standard-16` (`~$0.67/hr` + 80 GB disk): **`~$1.60–$2.50`** (well under `$250` cap) |
+| **Total (Stage 0 + Tier B + P2)** | **All** | **7+7 + 156+156 raw (156+146 valid) delta + 53,627 sweep** | **~2.2–3.3 hr** | On-demand `c2d-standard-16` (`~$0.67/hr` + 80 GB disk): **`~$1.60–$2.50`** (well under `$250` cap) |
 
 *(Note: Historical v0.1 reported 55,883 Phase 3 sweep rows + 350 Track 2 rows = 56,233 unique runs because 3 `cross_species` checkpoints used an older 1,152-row grid instead of 400. Optional `--include-phase12` adds ~3,355 Phase 1/2 rows and ~3 min wall time.)*
 

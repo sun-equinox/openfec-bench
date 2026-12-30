@@ -8,8 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import requests
-
+from openfec.cobra_adapter import load_cobra_model
 from track2.ecoli_core_constants import FALLBACK_SMILES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,7 +20,7 @@ SPECIES_CONFIGS: dict[str, dict[str, Any]] = {
     "ecoli_iML1515": {
         "species": "Escherichia coli",
         "model_id": "iML1515",
-        "urls": ["http://bigg.ucsd.edu/static/models/iML1515.json"],
+        "urls": ["https://bigg.ucsd.edu/static/models/iML1515.json"],
         "filename": "iML1515.json",
         "taxid": 83333,
         "gene_key": "gene_oln",
@@ -34,7 +33,7 @@ SPECIES_CONFIGS: dict[str, dict[str, Any]] = {
         "model_id": "Yeast9",
         "urls": [
             "https://raw.githubusercontent.com/SysBioChalmers/yeast-GEM/v9.1.1/model/yeast-GEM.xml",
-            "http://bigg.ucsd.edu/static/models/iMM904.json",
+            "https://bigg.ucsd.edu/static/models/iMM904.json",
         ],
         "filename": "yeast-GEM.xml",
         "taxid": 559292,
@@ -46,7 +45,7 @@ SPECIES_CONFIGS: dict[str, dict[str, Any]] = {
     "human_RECON1_core": {
         "species": "Homo sapiens",
         "model_id": "RECON1_core",
-        "urls": ["http://bigg.ucsd.edu/static/models/RECON1.json"],
+        "urls": ["https://bigg.ucsd.edu/static/models/RECON1.json"],
         "filename": "RECON1.json",
         "taxid": 9606,
         "gene_key": "xref_geneid",
@@ -65,7 +64,7 @@ SPECIES_CONFIGS: dict[str, dict[str, Any]] = {
 }
 
 
-def download_file(url: str, dest: Path, session: requests.Session, timeout: int = 120) -> Path:
+def download_file(url: str, dest: Path, session: Any, timeout: int = 120) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and dest.stat().st_size > 1000:
         return dest
@@ -80,9 +79,7 @@ def download_file(url: str, dest: Path, session: requests.Session, timeout: int 
     return dest
 
 
-def load_species_model(key: str, session: requests.Session) -> tuple[Any, str]:
-    import cobra
-
+def load_species_model(key: str, session: Any) -> tuple[Any, str]:
     cfg = SPECIES_CONFIGS[key]
     last_err: Exception | None = None
     for url in cfg["urls"]:
@@ -90,14 +87,14 @@ def load_species_model(key: str, session: requests.Session) -> tuple[Any, str]:
         dest = MODELS_DIR / fname
         try:
             download_file(url, dest, session, timeout=180)
-            model = cobra.io.load_json_model(str(dest)) if dest.suffix == ".json" else cobra.io.read_sbml_model(str(dest))
+            model = load_cobra_model(dest)
             return model, fname
         except Exception as exc:
             last_err = exc
     raise RuntimeError(f"Failed to download/load model for {key}: {last_err}")
 
 
-def fetch_uniprot_map(taxid: int, gene_key: str, session: requests.Session) -> dict[str, dict[str, Any]]:
+def fetch_uniprot_map(taxid: int, gene_key: str, session: Any) -> dict[str, dict[str, Any]]:
     """Fetch reviewed UniProt proteome once (cached in data/cache/) and index by gene key."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     tsv_path = CACHE_DIR / f"uniprot_{taxid}.tsv"
@@ -140,7 +137,7 @@ def fetch_uniprot_map(taxid: int, gene_key: str, session: requests.Session) -> d
     return mapping
 
 
-def build_metanetx_smiles_index(session: requests.Session) -> dict[str, str]:
+def build_metanetx_smiles_index(session: Any) -> dict[str, str]:
     """Stream MetaNetX chem_xref.tsv + chem_prop.tsv to index BiGG/KEGG/ChEBI -> SMILES."""
     MNX_DIR.mkdir(parents=True, exist_ok=True)
     idx_file = CACHE_DIR / "mnx_smiles_index.json"

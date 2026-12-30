@@ -60,7 +60,7 @@ version: 0.2.0
 - `sciml_trajectories_dual.npz` — `28` 条代表性双轨闭环轨迹（`14` 物种 × `{topology, gotenzymes2}`）。
 
 ### 3. 汇总、验证与图表（`data/`、`figures/`）
-- JSON 汇总（`data/`）：`phase3_summary.json`、`phase3_stage2_summary.json`、`track2_summary.json`、`track2_fiveway_summary.json`、`exp_validation_summary.json`。
+- JSON 汇总（`data/`）：`phase3_summary.json`、`phase3_stage2_summary.json`、`track2_summary.json`、`track2_fiveway_summary.json`、`exp_validation_summary.json`、`statistical_rigor_summary.json`。
 - 图表（`figures/`）：`phase3_scalability.png`、`phase3_cobrak_ich360.png`、`phase3_cobrak_threeway.png`、`phase3_cross_species.png`、`phase3_cross_species_dual.png`、`track2_fiveway_pareto.png`、`track2_threeway_pareto.png`、`exp_validation_anchoring.png`。
 - 完整性清单：`manifest.json` 记录每个打包文件的 `version`、`status`、字节大小、CSV 行数与 SHA-256 校验和。
 
@@ -68,10 +68,10 @@ version: 0.2.0
 
 ## 列名说明
 
-各动态扫描表共享的核心列：
+各动态扫描表共享的核心列（由 `simulate_fec` 的 `res["metrics"]` 字典导出，其原始键为 `converged`、`max_slack`、`max_x_min_violation`、`key_state_min_post`、`key_state_p2p_post`、`settling_time_2pct`、`control_effort`）：
 - `converged` / `fec_converged`：布尔值；若每一步 MPC QP 均可行且 ODE 积分未中止则为 `True`。
-- `control_effort` / `fec_control_effort`：扰动后窗口内累计的加权控制代价。
-- `atp_undershoot` / `key_undershoot`：扰动后窗口内的 ATP 下冲幅度 `1 - min(x_key / x_key,ref)`。
+- `control_effort` / `fec_control_effort`：所有有效时间步上积分的对数控制速率平方和 $\sum (\Delta \log u / \Delta t)^2 \Delta t$。
+- `atp_undershoot` / `key_undershoot`：由扰动后窗口内的 `1 - key_state_min_post` 导出（当 `x_ref = 1` 时即 `1 - min(x_key / x_key,ref)`，例如 `from_cobra` 模型）。
 - `settling_time_2pct` / `fec_settling_time`：扰动后关键状态持续保持在参考值 `2%` 误差带内的 2% 调节时间。
 - `max_slack` / `fec_max_slack`：仿真期间 QP 使用的最大约束松弛量。
 - `R_scale`：乘以控制代价矩阵 `R` 的标量权重。
@@ -113,10 +113,12 @@ print("Trajectory keys:", len(traj.files), traj.files[:5])
 ## 引用与许可
 
 ```bibtex
-@misc{openfecbench2026v02,
-  title  = {OpenFEC-Bench (v0.2.0): Dynamic Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
+@misc{openfecbench2026,
+  author = {Sun, Rui},
+  title  = {OpenFEC-Bench: Closed-Loop Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
   year   = {2026},
-  note   = {First release; under active development and validation.}
+  url    = {https://github.com/sun-equinox/openfec-bench},
+  note   = {Version 0.2.0; under active development and validation.}
 }
 ```
 

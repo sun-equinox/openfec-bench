@@ -1,4 +1,4 @@
-"""Stage the OpenFEC-Bench v0.1.0-alpha Hugging Face dataset package locally.
+"""Stage the OpenFEC-Bench Hugging Face dataset package locally.
 
 Default output directory: `hf_release/OpenFEC-Bench/` (override via `--out-dir`):
   - README.md        (copied from results/phase3/dataset_card_OpenFEC_Bench.md)
@@ -14,10 +14,15 @@ import argparse
 import hashlib
 import json
 import shutil
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from openfec import __version__ as OPENFEC_VERSION
 PHASE3_DIR = ROOT / "results" / "phase3"
 TRACK2_DIR = ROOT / "results" / "track2"
 CARD_SRC = PHASE3_DIR / "dataset_card_OpenFEC_Bench.md"
@@ -37,6 +42,7 @@ DATA_FILES = [
     PHASE3_DIR / "phase3_summary.json",
     PHASE3_DIR / "phase3_stage2_summary.json",
     PHASE3_DIR / "exp_validation_summary.json",
+    PHASE3_DIR / "statistical_rigor_summary.json",
     PHASE3_DIR / "sciml_trajectories.npz",
     PHASE3_DIR / "sciml_trajectories_dual.npz",
     TRACK2_DIR / "ecoli_core_catpred_kinetics.csv",
@@ -76,13 +82,18 @@ def _csv_rows(path: Path) -> int | None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Stage the OpenFEC-Bench v0.1.0-alpha dataset package locally."
+        description=f"Stage the OpenFEC-Bench (v{OPENFEC_VERSION}) dataset package locally."
     )
     parser.add_argument(
         "--out-dir",
         type=Path,
         default=DEFAULT_OUT_ROOT,
         help="Destination directory (default: hf_release/OpenFEC-Bench).",
+    )
+    parser.add_argument(
+        "--version",
+        default=OPENFEC_VERSION,
+        help=f"Release version recorded in manifest.json (default: {OPENFEC_VERSION}).",
     )
     return parser.parse_args(argv)
 
@@ -132,9 +143,9 @@ def main(argv: list[str] | None = None) -> None:
 
     manifest = {
         "dataset": "OpenFEC-Bench",
-        "version": "0.1.0-alpha",
+        "version": str(args.version),
         "status": "development_and_validation",
-        "note": "First public staging release; still under active development and validation.",
+        "note": "Public staging release; still under active development and validation.",
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "file_count": len(entries),
         "total_bytes": sum(e["bytes"] for e in entries),

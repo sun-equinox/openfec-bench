@@ -11,48 +11,131 @@ OpenFEC-Bench 将通量指数控制（Flux Exponent Control，FEC；Xiao, Li & D
 - 稳态求解器（pFBA、COBRA-k LP/NLP）与闭环 FEC-MPC 动力学的系统对比；
 - 覆盖多种动力学参数来源、14 个 BiGG 物种及 ATP 需求扰动的闭环扫描，并配套 bootstrap/FDR 统计分析（`openfec/stats.py`）与生化数据质量审计（`openfec/biochem_qa.py`）。
 
+## 从哪里开始
+
+| 目标 | 建议入口 |
+|---|---|
+| 在自定义 COBRApy GEM 上运行 `FEC-MPC` | [安装](#安装) → [快速开始](#快速开始) → [在自定义 GEM 上使用 OpenFEC](#在自定义-gem-上使用-openfec)（`examples/quickstart_custom_gem.py`） |
+| 浏览预计算的基准测试表格与 SciML 轨迹 | `results/phase3/` 及[数据集卡片](results/phase3/dataset_card_OpenFEC_Bench.zh-CN.md) |
+| 阅读 `v0.2.0` 完整结果、统计置信区间与生化 QA | [docs/RESULTS.zh-CN.md](docs/RESULTS.zh-CN.md)、[docs/STATISTICAL_ANALYSIS.zh-CN.md](docs/STATISTICAL_ANALYSIS.zh-CN.md)、[docs/BIOCHEM_QA_AUDIT.zh-CN.md](docs/BIOCHEM_QA_AUDIT.zh-CN.md) |
+| 复现验证、统计报告或完整扫描（含 COBRA-k IPOPT） | [可复现性](#可复现性) 及 [docs/GCP_V02_RERUN_PLAN.zh-CN.md](docs/GCP_V02_RERUN_PLAN.zh-CN.md) |
+
 ## 数学表述
 
 代谢物状态 `x` 与酶控制输入 `u` 按 `dx/dt = S v(x, u) + S_w w(t)` 演化，其中通量 `v = v_std * exp(H_A log x + H_B log u)`。`H_A` 保存通量对代谢物的指数（仅拓扑基线中 `H_A = 1`），`H_B` 保存对控制输入的指数。在米氏动力学下，浓度为 `x` 的底物对应的指数即米氏弹性系数（Michaelis-Menten elasticity）`eps = 1 / (1 + x / K_m)`，因此对于部分饱和的酶有 `H_A < 1`。
 
-控制器在有限预测时域内最小化 `log x` 的二次跟踪代价 `Q` 与 `R * ||du||^2`，受约束于 `u_min <= u <= u_max` 及 `x >= x_min`。报告的指标如下：
+控制器在有限预测时域内最小化 `log x` 的二次跟踪代价 `Q` 与 `R * ||du||^2`，受约束于 `u_min <= u <= u_max` 及 `x >= x_min`。
 
-| 指标 | 定义 |
+`simulate_fec` 在 `res["metrics"]` 中返回的指标键如下：
+
+| 指标键 | 定义 |
 |---|---|
-| `control_effort` | 扰动后窗口内累计的加权控制代价（control effort） |
-| `atp_undershoot` | 扰动后的 ATP 下冲幅度 `1 - min(x_ATP / x_ATP,ref)` |
+| `converged` | 若每一步 MPC QP 均可行且 ODE 积分未中止则为 `True`（同时在顶层 `res["converged"]` 中提供） |
+| `control_effort` | 所有有效时间步上积分的对数控制速率平方和 $\sum (\Delta \log u / \Delta t)^2 \Delta t$ |
+| `key_state_min_post` | 扰动后窗口内关键状态的最小值 $\min(x_{\text{key}})$（当 `x_ref = 1` 时为归一化值，例如 `from_cobra` 模型） |
+| `key_state_p2p_post` | 扰动后关键状态的峰谷波动幅度 $\max(x_{\text{key}}) - \min(x_{\text{key}})$ |
 | `settling_time_2pct` | 扰动后关键状态持续保持在参考值 2% 误差带内的 2% 调节时间 |
-| `converged` | 每一步 QP 均可行且积分未发生中止 |
 | `max_slack` | QP 使用的最大约束松弛量 |
+| `max_x_min_violation` | 所有状态与有效时间步中的最大下界违背量 $\max(0, x_{\min} - x)$ |
 
-`R_scale` 用于缩放控制代价权重 `R`；`shock_frac` 表示扰动（如 ATP 维持消耗）的阶跃比例。
+在基准扫描 CSV（`results/phase3/`）中，`atp_undershoot`（或 `key_undershoot`）由 `1 - key_state_min_post` 导出（即 `1 - min(x_ATP / x_ATP,ref)`）。`R_scale` 用于缩放控制代价权重 `R`；`shock_frac` 表示扰动（如 ATP 维持消耗）的阶跃比例。
 
 ## 安装
 
+OpenFEC-Bench 通过 GitHub 分发（尚未发布至 PyPI）：
+
 ```bash
-pip install -e .                    # core: numpy, scipy, cobra, osqp
-pip install -e ".[plot,data,cobrak,dev]"   # optional extras
+git clone https://github.com/sun-equinox/openfec-bench.git
+cd openfec-bench
+pip install -e .                                   # 核心依赖: numpy, scipy, osqp, cobra, pandas
+pip install -e ".[plot,data,biochem,dev]"          # 可选扩展（配置好 IPOPT 后可追加 cobrak）
 ```
 
-可选依赖：`plot`（matplotlib）、`data`（pandas 及数据获取工具）、`cobrak`（用于非线性热力学求解的 COBRA-k 与 IPOPT）、`dev`（测试工具）。下文报告的 COBRA-k 运行使用 IPOPT 3.14.20 + MUMPS。
+`pip install -e .` 仅安装 `openfec` Python 库（`openfec*`）；仓库级驱动脚本（`scripts/`、`track2/`、`run_phase0_demo.py`、`sweep_phase*.py`、`bridge_track2_fec.py`）需在克隆后的仓库根目录下运行。
+
+可选依赖分组（与 `pyproject.toml` 一致）：
+- `[plot]`：`matplotlib`（绘图以及 `run_phase0_demo.py`、`validate_exp_ecoli.py`）
+- `[data]`：`requests`（下载 BiGG 模型与上游外部数据表）
+- `[biochem]`：`rdkit`（可选；在 `openfec/biochem_qa.py` 中启用完整 SMILES 校验、InChIKey 核验与 pH 7.4 检查）
+- `[cobrak]`：`cobrak`、`pyomo`（非线性热力学/酶约束 `COBRA-k` 运行）
+- `[dev]`：`pytest`、`ruff`
+
+> **COBRA-k + IPOPT 配置说明**：安装 `[cobrak]` **不会**自动安装非线性 `COBRA-k` NLP 所需的原生 `IPOPT`（+ MUMPS）二进制求解器（`v0.2.0` 使用 `IPOPT 3.14.20 + MUMPS`）。请先通过 `conda-forge` / `micromamba` 安装 `IPOPT`：
+> ```bash
+> micromamba create -n openfec -c conda-forge python=3.11 ipopt=3.14.20
+> micromamba activate openfec
+> pip install -e ".[plot,data,biochem,cobrak,dev]"
+> ```
+> **Gurobi 求解器注意事项**：`cobrak` 会连带安装 `gurobipy`，在没有 Gurobi 许可证的机器上可能劫持 COBRApy 的默认 LP 求解器并导致报错。`openfec` 已在 `load_cobra_model` 和 `from_cobra` 中自动防护并回退至 `glpk`/`scipy`；若在同一环境中直接调用 COBRApy，请显式设置 `cobra.Configuration().solver = "glpk"`。
 
 ## 快速开始
 
+以下代码可 **100% 离线运行**（`from_cobra("e_coli_core", ...)` 会离线自动解析为 COBRApy 内置的 `"textbook"` 模型；也可直接传入 `cobra.io.load_model("textbook")`）：
+
 ```python
-import cobra, numpy as np
+import numpy as np
 from openfec import from_cobra, simulate_fec
 
-model = cobra.io.load_model("e_coli_core")
-sys_ = from_cobra(model, name="e_coli_core", disturbance_reactions=("ATPM",), disturbance_step=0.5)
+sys_ = from_cobra("e_coli_core", name="e_coli_core", disturbance_reactions=("ATPM",), disturbance_step=0.5)
 i_atp = sys_.metadata["state_index"]["atp_c"]
-res = simulate_fec(sys_, Q=np.full(sys_.nx, 0.05), R=np.full(sys_.nu, 1.0), t_init=-0.2, t_end=1.3,
-                   dt=0.05, T_horizon=0.3, key_state_idx=i_atp, discretization="implicit_euler")
-print(res["metrics"]["converged"], res["metrics"]["control_effort"], res["metrics"]["settling_time_2pct"])
+res = simulate_fec(
+    sys_,
+    Q=np.full(sys_.nx, 0.05),
+    R=np.full(sys_.nu, 1.0),
+    t_init=-0.2,
+    t_end=1.3,
+    dt=0.05,
+    T_horizon=0.3,
+    key_state_idx=i_atp,
+    discretization="implicit_euler",
+    ode_space="log",
+)
+m = res["metrics"]
+print(m["converged"], m["control_effort"], 1.0 - m["key_state_min_post"], m["settling_time_2pct"])
 ```
 
-可运行示例见 `examples/quickstart_custom_gem.py`。`simulate_fec` 返回轨迹数据（`t`、`x`、`u`、`v`、`w`）以及包含上述指标列的 `metrics` 字典。
+可运行的命令行示例见 `examples/quickstart_custom_gem.py`。`simulate_fec` 返回包含 `t`、`x`、`u`、`v`、`w`、`converged` 与 `metrics` 的字典（`metrics` 的完整键名见[数学表述](#数学表述)）。
 
-基准测试 CSV（`results/phase3/`）的输出列包括：模型或物种 ID、动力学模式或来源、扫描参数（`o2_cap`、`shock_frac`、`R_scale` 等）、`converged`、`control_effort`、`atp_undershoot`、`settling_time_2pct`、`max_slack`、`elapsed_sec`。各文件的详细字段说明见[数据集卡片](results/phase3/dataset_card_OpenFEC_Bench.zh-CN.md)。
+### 在自定义 GEM 上使用 OpenFEC
+
+可使用 `from_cobra` 编译任意本地 COBRApy JSON/SBML 模型，按需通过 `apply_kinetic_table` 叠加酶动力学参数（$K_m$ / $V_{\max}$ / 变构调控），再用稀疏隐式欧拉对数空间控制器执行闭环仿真：
+
+```python
+import numpy as np
+from openfec import apply_kinetic_table, from_cobra, simulate_fec
+
+# 1. 加载本地 SBML (.xml) 或 JSON (.json) 模型并编译为以 pFBA 为参考态的 FEC 系统
+base_sys = from_cobra(
+    "data/external/ich360_model.json",
+    disturbance_reactions=("ATPM",),
+    disturbance_step=0.3,
+)
+
+# 2. 可选：应用米氏 K_m (mM) 与参考代谢物浓度 x_mM
+kinetics = [
+    {"reaction_id": "PFK", "substrate_id": "f6p_c", "km_mM": 0.16, "x_mM": 0.60},
+    {"reaction_id": "PYK", "substrate_id": "pep_c", "km_mM": 0.31, "x_mM": 0.18},
+]
+sys_kin = apply_kinetic_table(base_sys, kinetics, default_x_mM=0.188)
+
+# 3. 执行闭环仿真（GEM 推荐使用 implicit_euler + log 空间 ODE）
+i_key = sys_kin.metadata["state_index"]["atp_c"]
+res = simulate_fec(
+    sys_kin,
+    Q=np.full(sys_kin.nx, 0.05),
+    R=np.full(sys_kin.nu, 1.0),
+    t_init=-0.2,
+    t_end=1.3,
+    dt=0.05,
+    T_horizon=0.3,
+    key_state_idx=i_key,
+    discretization="implicit_euler",
+    ode_space="log",
+)
+print(res["metrics"])
+```
+
+基准测试 CSV（`results/phase3/`）的输出列包括：模型或物种 ID、动力学模式或来源、扫描参数（`o2_cap`、`shock_frac`、`R_scale` 等）、`converged`、`control_effort`、`atp_undershoot`（`= 1 - key_state_min_post`）、`settling_time_2pct`、`max_slack`、`elapsed_sec`。各文件的详细字段说明见[数据集卡片](results/phase3/dataset_card_OpenFEC_Bench.zh-CN.md)。
 
 ## 结果摘要
 
@@ -81,28 +164,36 @@ print(res["metrics"]["converged"], res["metrics"]["control_effort"], res["metric
 
 ## 可复现性
 
-| 任务 | 命令 |
-|---|---|
-| 单元测试 | `python -W default -m unittest discover -s tests -v` |
-| 小型原型检查 | `python run_phase0_demo.py` |
-| 获取 / 构建外部数据表 | `python scripts/fetch_external_benchmarks.py`, `python scripts/build_external_tables.py` |
-| 湿实验验证（Ishii、Yao、Millard） | `python scripts/validate_exp_ecoli.py` |
-| 统计置信区间与 FDR 报告 | `python scripts/compute_benchmark_stats.py` |
-| 生化数据 QA 审计（可选 `--live`） | `python scripts/audit_biochem_data.py` |
-| 打包数据集发布目录 | `python scripts/pack_hf_release.py [--out-dir hf_release/OpenFEC-Bench]` |
+`data/external/` 中的标准化外部数据表**已预构建并提交至仓库**，因此单元测试、湿实验验证、统计分析、离线 QA 与发布打包均可完全离线运行。
 
-扫描驱动脚本位于 `openfec/phase3_extra.py` 与 `openfec/multispecies.py`；完整扫描在多核并行工作进程上完成。
+| 任务 | 命令 | 前置依赖 | 主要产物 |
+|---|---|---|---|
+| 单元测试 | `python -W default -m unittest discover -s tests -v` | 核心依赖，离线（`pytest`/`ruff` 需 `[dev]`） | 测试通过/失败报告 |
+| 小型原型检查 | `python run_phase0_demo.py` | `[plot]`，离线 | `results/phase0_*.{png,json}` |
+| 获取 / 重建外部数据表 | `python scripts/fetch_external_benchmarks.py`, `python scripts/build_external_tables.py` | `[data]` + 联网（`data/external/` 已预构建；从原始缓存完整重建还需 `data/cache/` 中的 Park 2016 `.mat` 与 MetaNetX `chem_xref.tsv`，或传入 `--skip-missing-cache`） | `data/external/*` |
+| 湿实验验证（Ishii、Yao、Millard） | `python scripts/validate_exp_ecoli.py` | `[plot]`，离线 | `results/phase3/exp_validation_{summary.json,anchoring.png}`（支持 `--out-dir`） |
+| 统计置信区间与 FDR 报告 | `python scripts/compute_benchmark_stats.py` | 核心依赖，离线 | `results/phase3/statistical_rigor_summary.json`、`docs/STATISTICAL_ANALYSIS{,.zh-CN}.md` |
+| 生化数据 QA 审计 | `python scripts/audit_biochem_data.py [--live]` | 核心依赖，离线（安装 `[biochem]`/`rdkit` 可启用完整 SMILES/InChIKey 与 pH 7.4 检查；可选 `--live` 通过 HTTPS 直接查询 PubChem PUG-REST 与 UniProtKB REST） | `results/biochem_qa_report.json`（支持 `--output`） |
+| 打包数据集发布目录 | `python scripts/pack_hf_release.py [--out-dir hf_release/OpenFEC-Bench]` | 核心依赖，离线 | `hf_release/OpenFEC-Bench/` 与 `manifest.json` |
+
+基准扫描驱动脚本包括 `sweep_phase1.py`、`sweep_phase2.py`、`sweep_phase3.py`、`bridge_track2_fec.py` 以及端到端自动化脚本 `scripts/run_gcp_v02_rerun.sh`（底层辅助函数位于 `openfec/phase3_extra.py` 与 `openfec/multispecies.py`）。`v0.2.0` 完整基准套件在 16-vCPU Debian 12 GCP 虚拟机上重新生成（`IPOPT 3.14.20 + MUMPS`、`GLPK`、`ode_space="log"`）；详见 [docs/RESULTS.zh-CN.md](docs/RESULTS.zh-CN.md) 与 [docs/GCP_V02_RERUN_PLAN.zh-CN.md](docs/GCP_V02_RERUN_PLAN.zh-CN.md)。
 
 ## 仓库结构
 
 ```text
-openfec/    FEC-MPC engine, COBRApy adapter, COBRA-k bridge, data loaders, plotting
-scripts/    external data fetch/build, experimental validation, release packer
-track2/     GPR/UniProt/PubChem mapping helpers
-data/       external curated tables (see data/README.zh-CN.md)
-results/    CSV/JSON/NPZ/PNG outputs and dataset card
-docs/       detailed results, draft community posts
-tests/      unit tests
+openfec/               FEC-MPC 求解引擎、COBRApy 适配器、COBRA-k 桥接、动力学、统计、QA 与绘图模块
+examples/              独立的自定义 GEM 快速开始命令行示例（quickstart_custom_gem.py）
+scripts/               外部数据获取/构建、湿实验验证、统计分析、生化 QA 审计、发布打包与 GCP 自动化脚本
+track2/                GPR / UniProt / PubChem 映射工具与 OpenBiGG 动力学流水线
+data/                  已提交的外部整理数据表（见 data/README.zh-CN.md）与 Track 2 / OpenBiGG 输入
+results/               CSV/JSON/NPZ/PNG 基准输出与 HuggingFace 数据集卡片
+docs/                  详细结果报告、统计分析、生化 QA 审计、文献依据与 GCP 重跑手册
+tests/                 单元测试、回归测试与双语文档测试
+run_phase0_demo.py     Phase 0 小型原型验证脚本
+sweep_phase1.py        Phase 1 COBRApy 稳态与控制扫描驱动
+sweep_phase2.py        Phase 2 O2 图谱与动力学敏感性扫描驱动
+sweep_phase3.py        Phase 3 跨物种、COBRA-k、五路与可扩展性扫描驱动
+bridge_track2_fec.py   Track 2 Pareto 前沿与五路 FEC 桥接驱动
 ```
 
 ## 第三方数据
@@ -113,9 +204,11 @@ tests/      unit tests
 
 ```bibtex
 @misc{openfecbench2026,
-  title = {OpenFEC-Bench: Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
-  year  = {2026},
-  note  = {Version 0.2.0}
+  author = {Sun, Rui},
+  title  = {OpenFEC-Bench: Closed-Loop Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
+  year   = {2026},
+  url    = {https://github.com/sun-equinox/openfec-bench},
+  note   = {Version 0.2.0; under active development and validation.}
 }
 ```
 

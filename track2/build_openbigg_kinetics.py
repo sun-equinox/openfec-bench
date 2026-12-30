@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -10,12 +11,12 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from openfec import __version__ as OPENFEC_VERSION
 from track2.ecoli_core_constants import PRIMARY_ISOZYMES
 from track2.openbigg_sources import (
     SPECIES_CONFIGS,
@@ -132,7 +133,7 @@ def _select_rxn_genes(
 
 
 def _extract_species(
-    key: str, mnx_idx: dict[str, str], session: requests.Session
+    key: str, mnx_idx: dict[str, str], session: Any
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     from cobra.flux_analysis import pfba
 
@@ -242,11 +243,29 @@ def _extract_species(
     return km_rows, kc_rows, stats
 
 
-def main() -> None:
-    out_dir = ROOT / "data" / "openbigg_kinetics"
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        description="Build OpenBiGG-Kinetics multi-species enzyme-substrate inputs (Step 2)."
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=ROOT / "data" / "openbigg_kinetics",
+        help="Output directory for openbigg_{km,kcat}_input.csv and summary JSON.",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        import requests
+    except ImportError as exc:
+        raise ImportError(
+            'requests is required to download BiGG/UniProt/MetaNetX assets; install with `pip install -e ".[data]"`.'
+        ) from exc
+
+    out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     session = requests.Session()
-    session.headers.update({"User-Agent": "OpenFEC-Bench/0.3 (OpenBiGG-Kinetics)"})
+    session.headers.update({"User-Agent": f"OpenFEC-Bench/{OPENFEC_VERSION} (OpenBiGG-Kinetics)"})
 
     mnx_idx = build_metanetx_smiles_index(session)
     all_km: list[dict[str, Any]] = []

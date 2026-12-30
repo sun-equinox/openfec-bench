@@ -5,12 +5,16 @@ from __future__ import annotations
 import argparse
 import importlib.metadata
 import json
+import os
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 CACHE_DIR = ROOT / "data" / "cache" / "external"
 GE2_DIR = CACHE_DIR / "gotenzymes2"
 
@@ -53,9 +57,12 @@ BIGG_TO_KEGG_ORG: dict[str, str] = {
 
 GE2_API = "https://digitallifethu.com/api/v2/gotenzymes/enzymes"
 try:
-    _PKG_VERSION = importlib.metadata.version("openfec-bench")
-except importlib.metadata.PackageNotFoundError:
-    _PKG_VERSION = "0.1.0a0"
+    from openfec import __version__ as _PKG_VERSION
+except Exception:
+    try:
+        _PKG_VERSION = importlib.metadata.version("openfec-bench")
+    except importlib.metadata.PackageNotFoundError:
+        _PKG_VERSION = "0.2.0"
 USER_AGENT = f"OpenFEC-Bench/{_PKG_VERSION}"
 UA = {"User-Agent": USER_AGENT}
 
@@ -120,18 +127,31 @@ def fetch_gotenzymes2_org(org: str, page_size: int = 500) -> Path:
     return dest
 
 
-def fetch_all_bigg_models() -> None:
-    try:
-        from openfec.multispecies import BIGG_SPECIES_CATALOG, load_bigg_model
-    except ImportError:
-        if str(ROOT) not in sys.path:
-            sys.path.insert(0, str(ROOT))
-        from openfec.multispecies import BIGG_SPECIES_CATALOG, load_bigg_model
+def fetch_all_bigg_models(models_dir: Path | None = None) -> None:
+    from openfec.multispecies import BIGG_SPECIES_CATALOG
 
-    for mid in BIGG_SPECIES_CATALOG:
+    default_ext = (ROOT / "data" / "cache" / "external").resolve()
+    if models_dir is None:
+        models_dir = (ROOT / "data" / "cache" / "models") if CACHE_DIR.resolve() == default_ext else (CACHE_DIR / "models")
+    models_dir.mkdir(parents=True, exist_ok=True)
+
+    for mid, info in BIGG_SPECIES_CATALOG.items():
+        url = str(info.get("url") or "").strip()
+        if not url:
+            print(f"[MODEL BUNDLED] {mid}", flush=True)
+            continue
+        dest = models_dir / f"{mid}.json"
+        if dest.exists() and dest.stat().st_size > 1000:
+            print(f"[MODEL CACHED] {mid} -> {dest}", flush=True)
+            continue
         try:
-            load_bigg_model(mid)
-            print(f"[MODEL OK] {mid}", flush=True)
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = r.read()
+            tmp = dest.with_suffix(f".json.{os.getpid()}.tmp")
+            tmp.write_bytes(data)
+            os.replace(tmp, dest)
+            print(f"[MODEL OK] {mid} ({len(data)} bytes) -> {dest}", flush=True)
         except Exception as e:
             print(f"[MODEL WARN] {mid}: {e}", flush=True)
 

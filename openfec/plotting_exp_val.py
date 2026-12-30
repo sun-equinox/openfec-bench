@@ -5,13 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import matplotlib.gridspec as gridspec
-import matplotlib.pyplot as plt
 import numpy as np
 from ._mpl_style import apply_publication_style, clean_spines, ensure_agg_backend, save_figure
 
 
-def _plot_panel_a_yao(ax: plt.Axes, yao: dict[str, Any], p2: dict[str, Any]) -> None:
+def _plot_panel_a_yao(ax: Any, yao: dict[str, Any], p2: dict[str, Any]) -> None:
     d_vals = np.asarray(yao["dilution_rates"], dtype=float)
     q_glc = np.asarray(yao["exp_qglc"], dtype=float)
     q_ac_exp = np.asarray(yao["exp_qac"], dtype=float)
@@ -129,10 +127,12 @@ def _plot_panel_a_yao(ax: plt.Axes, yao: dict[str, Any], p2: dict[str, Any]) -> 
 
 
 def _plot_panel_b_millard(
-    fig: plt.Figure,
-    slot: gridspec.SubplotSpec,
+    fig: Any,
+    slot: Any,
     millard: dict[str, Any],
 ) -> None:
+    import matplotlib.gridspec as gridspec
+
     sub_gs = gridspec.GridSpecFromSubplotSpec(2, 1, subplot_spec=slot, hspace=0.18, height_ratios=[1.05, 1.0])
     ax_top = fig.add_subplot(sub_gs[0])
     ax_bot = fig.add_subplot(sub_gs[1], sharex=ax_top)
@@ -197,7 +197,7 @@ def _plot_panel_b_millard(
     )
 
 
-def _plot_panel_c_ishii(ax: plt.Axes, ishii: dict[str, Any]) -> None:
+def _plot_panel_c_ishii(ax: Any, ishii: dict[str, Any]) -> None:
     rows = ishii["matched_fluxes"]
     exp_v = np.asarray([r["exp_pct"] for r in rows], dtype=float)
     core_v = np.asarray([r["core_pct"] for r in rows], dtype=float)
@@ -282,6 +282,9 @@ def _plot_panel_c_ishii(ax: plt.Axes, ishii: dict[str, Any]) -> None:
 def plot_exp_validation_anchoring(summary: dict[str, Any], out_path: str | Path) -> Path:
     """Render the 3-panel publication-grade experimental validation figure at 300 DPI."""
     ensure_agg_backend()
+    import matplotlib.gridspec as gridspec
+    import matplotlib.pyplot as plt
+
     apply_publication_style()
     fig = plt.figure(figsize=(16.2, 5.5))
     gs = gridspec.GridSpec(1, 3, width_ratios=[1.05, 1.02, 1.02], wspace=0.33)

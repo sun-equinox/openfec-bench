@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from ._mpl_style import ensure_agg_backend, save_figure
@@ -26,6 +25,8 @@ def plot_ood_benchmark(
 ) -> None:
     """2-panel figure: OOD RMSE by sequence-identity bin + CatPred epistemic calibration."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.8))
 
     # Panel A: RMSE across sequence-identity bins for Km (solid) and kcat (dashed)
@@ -83,6 +84,8 @@ def plot_disagreement_atlas(
 ) -> None:
     """2-panel figure: cross-model disagreement (or single-model epistemic unc.) by species & pathway."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.9))
     has_multi = df_consensus_km["cross_model_std"].dropna().gt(0).any()
     metric_col = "cross_model_std" if has_multi else "sd_epistemic"

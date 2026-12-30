@@ -5,9 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-import matplotlib.pyplot as plt
-from matplotlib.colors import BoundaryNorm, ListedColormap
-from matplotlib.patches import Patch
 import numpy as np
 import pandas as pd
 from ._mpl_style import ensure_agg_backend, save_figure
@@ -41,6 +38,8 @@ def plot_phase1_pareto(
 ) -> None:
     """Plot speed-robustness Pareto fronts comparing overflow vs aerobic regimes."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(12.2, 5.2))
     palette = {"overflow_o2_12": "#0b4f8a", "aerobic_o2_22": "#1b7837"}
     labels = {"overflow_o2_12": "Overflow (O2 <= 12)", "aerobic_o2_22": "Aerobic (O2 <= 22)"}
@@ -116,6 +115,10 @@ def plot_phase1_pareto(
 def plot_phase1_phase_diagram(df_phase: pd.DataFrame, out_path: str | Path) -> None:
     """Plot 2D stability heatmap and discrete viability map over (log10(R), shock)."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import BoundaryNorm, ListedColormap
+    from matplotlib.patches import Patch
+
     r_vals = np.sort(df_phase["R_scale"].unique())
     s_vals = np.sort(df_phase["shock_frac"].unique())
     log_r = np.log10(r_vals)
@@ -181,6 +184,8 @@ def plot_phase1_trajectories(
 ) -> None:
     """Plot 2x2 closed-loop trajectories for representative R values vs Static pFBA."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(2, 2, figsize=(11.6, 8.0), sharex=True)
     colors = ["#0b4f8a", "#2b83ba", "#d95f02", "#762a83"]
 

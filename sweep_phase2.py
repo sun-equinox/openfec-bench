@@ -9,6 +9,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXP
 
 import argparse
 import json
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -17,15 +18,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from openfec.cobra_adapter import build_ecoli_core_overflow, load_cobra_model, solve_cobra_pfba_baseline
 from openfec.core import simulate_fec
 from openfec.kinetics import sample_kinetic_draw
-from openfec.plotting_phase2 import (
-    plot_phase2_aux_systems,
-    plot_phase2_kinetics,
-    plot_phase2_mc_pareto,
-    plot_phase2_o2_atlas,
-)
 from openfec.systems import build_microbial_crossfeeding, build_mito_energy_coupling
 
 _WORKER_CACHE: dict[float, tuple[Any, dict[str, float]]] = {}
@@ -234,6 +233,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--no-plot", action="store_true", help="Skip generating matplotlib PNG figures.")
     args = parser.parse_args()
 
     selected = list(all_mods) if args.modules == "all" else [m.strip() for m in args.modules.split(",") if m.strip()]
@@ -258,13 +258,22 @@ def main() -> None:
         if mod == "o2_atlas":
             o2_vals = sorted(df["o2_cap"].unique())
             fba_by_o2 = {f"{v:g}": solve_cobra_pfba_baseline(float(v), 0.8) for v in o2_vals}
-            plot_phase2_o2_atlas(df, fba_by_o2, out_dir / "phase2_o2_atlas.png")
+            if not args.no_plot:
+                from openfec.plotting_phase2 import plot_phase2_o2_atlas
+
+                plot_phase2_o2_atlas(df, fba_by_o2, out_dir / "phase2_o2_atlas.png")
             summary["fba_by_o2"] = fba_by_o2
-        elif mod == "kinetics":
+        elif mod == "kinetics" and not args.no_plot:
+            from openfec.plotting_phase2 import plot_phase2_kinetics
+
             plot_phase2_kinetics(df, out_dir / "phase2_kinetics_allostery.png")
-        elif mod == "mc_ensemble":
+        elif mod == "mc_ensemble" and not args.no_plot:
+            from openfec.plotting_phase2 import plot_phase2_mc_pareto
+
             plot_phase2_mc_pareto(df, out_dir / "phase2_mc_pareto.png")
-        elif mod == "aux_systems":
+        elif mod == "aux_systems" and not args.no_plot:
+            from openfec.plotting_phase2 import plot_phase2_aux_systems
+
             plot_phase2_aux_systems(df, out_dir / "phase2_aux_systems.png")
 
         summary["modules"][mod] = mod_stats

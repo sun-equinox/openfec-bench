@@ -11,48 +11,131 @@ OpenFEC-Bench extends Flux Exponent Control (FEC; Xiao, Li & Doyle, ACC 2023) fr
 - a comparison of steady-state solvers (pFBA, COBRA-k LP/NLP) against closed-loop FEC-MPC dynamics;
 - closed-loop sweeps over kinetic parameter sources, 14 BiGG species and ATP-demand shocks, paired with bootstrap/FDR statistical analysis (`openfec/stats.py`) and biochemical data QA (`openfec/biochem_qa.py`).
 
+## Where to start
+
+| Goal | Start here |
+|---|---|
+| Run `FEC-MPC` on your own COBRApy GEM | [Installation](#installation) → [Quickstart](#quickstart) → [Use OpenFEC on your own GEM](#use-openfec-on-your-own-gem) (`examples/quickstart_custom_gem.py`) |
+| Inspect precomputed benchmark tables & SciML trajectories | `results/phase3/` and the [dataset card](results/phase3/dataset_card_OpenFEC_Bench.md) |
+| Read `v0.2.0` findings, statistical CIs & biochemical QA | [docs/RESULTS.md](docs/RESULTS.md), [docs/STATISTICAL_ANALYSIS.md](docs/STATISTICAL_ANALYSIS.md), [docs/BIOCHEM_QA_AUDIT.md](docs/BIOCHEM_QA_AUDIT.md) |
+| Reproduce validation, stats, or full sweeps (incl. COBRA-k IPOPT) | [Reproducibility](#reproducibility) and [docs/GCP_V02_RERUN_PLAN.md](docs/GCP_V02_RERUN_PLAN.md) |
+
 ## Formulation
 
 Metabolite states `x` and enzyme control inputs `u` evolve as `dx/dt = S v(x, u) + S_w w(t)`, with fluxes `v = v_std * exp(H_A log x + H_B log u)`. `H_A` holds the flux exponents with respect to metabolites (`H_A = 1` for the topology-only baseline) and `H_B` those with respect to the controls. With Michaelis-Menten kinetics, the exponent for a substrate at concentration `x` is the elasticity `eps = 1 / (1 + x / K_m)`, so `H_A < 1` for partially saturated enzymes.
 
-The controller minimizes a quadratic tracking cost `Q` on `log x` plus `R * ||du||^2` over a finite horizon, subject to bounds `u_min <= u <= u_max` and `x >= x_min`. Reported metrics:
+The controller minimizes a quadratic tracking cost `Q` on `log x` plus `R * ||du||^2` over a finite horizon, subject to bounds `u_min <= u <= u_max` and `x >= x_min`.
 
-| Metric | Definition |
+Metrics returned in `res["metrics"]` by `simulate_fec`:
+
+| Metric key | Definition |
 |---|---|
-| `control_effort` | Accumulated weighted control cost over the post-disturbance window |
-| `atp_undershoot` | `1 - min(x_ATP / x_ATP,ref)` after the disturbance |
+| `converged` | `True` if every MPC QP step was feasible and ODE integration completed without abort (also exposed at top-level `res["converged"]`) |
+| `control_effort` | Integrated squared log-control rate $\sum (\Delta \log u / \Delta t)^2 \Delta t$ over all valid simulation steps |
+| `key_state_min_post` | Minimum key-state value $\min(x_{\text{key}})$ over the post-disturbance window (normalized when `x_ref = 1`, as in `from_cobra` models) |
+| `key_state_p2p_post` | Post-disturbance peak-to-peak excursion $\max(x_{\text{key}}) - \min(x_{\text{key}})$ |
 | `settling_time_2pct` | Time after the disturbance until the key state stays within 2% of its reference |
-| `converged` | QP feasible at every step and no integration abort |
 | `max_slack` | Largest constraint slack used by the QP |
+| `max_x_min_violation` | Maximum lower-bound violation $\max(0, x_{\min} - x)$ across states and valid time steps |
 
-`R_scale` scales the control-cost weight `R`; `shock_frac` is the fractional step in the disturbance (ATP maintenance or similar).
+In benchmark sweep CSVs (`results/phase3/`), `atp_undershoot` (or `key_undershoot`) is derived as `1 - key_state_min_post` (i.e., `1 - min(x_ATP / x_ATP,ref)`). `R_scale` scales the control-cost weight `R`; `shock_frac` is the fractional step in the disturbance (ATP maintenance or similar).
 
 ## Installation
 
+OpenFEC-Bench is distributed from GitHub (not published on PyPI):
+
 ```bash
-pip install -e .                    # core: numpy, scipy, cobra, osqp
-pip install -e ".[plot,data,cobrak,dev]"   # optional extras
+git clone https://github.com/sun-equinox/openfec-bench.git
+cd openfec-bench
+pip install -e .                                   # core: numpy, scipy, osqp, cobra, pandas
+pip install -e ".[plot,data,biochem,dev]"          # optional extras (add cobrak when IPOPT is available)
 ```
 
-Extras: `plot` (matplotlib), `data` (pandas and fetch helpers), `cobrak` (COBRA-k and IPOPT for the nonlinear thermodynamic runs), `dev` (test tools). COBRA-k runs reported below used IPOPT 3.14.20 with MUMPS.
+`pip install -e .` installs the `openfec` Python library (`openfec*`); repository-level drivers (`scripts/`, `track2/`, `run_phase0_demo.py`, `sweep_phase*.py`, `bridge_track2_fec.py`) should be run from the cloned repository root.
+
+Optional extras (matching `pyproject.toml`):
+- `[plot]`: `matplotlib` (figure generation and `run_phase0_demo.py` / `validate_exp_ecoli.py`)
+- `[data]`: `requests` (downloading BiGG models and upstream external tables)
+- `[biochem]`: `rdkit` (optional; enables full SMILES sanitization, InChIKey verification, and pH 7.4 checks in `openfec/biochem_qa.py`)
+- `[cobrak]`: `cobrak`, `pyomo` (nonlinear thermodynamic/enzyme-constrained `COBRA-k` runs)
+- `[dev]`: `pytest`, `ruff`
+
+> **COBRA-k + IPOPT setup note**: Installing `[cobrak]` does **not** install the native `IPOPT` (+ MUMPS) solver binaries required for nonlinear `COBRA-k` NLP runs (`v0.2.0` used `IPOPT 3.14.20` with MUMPS). Provision `IPOPT` via `conda-forge` / `micromamba` first:
+> ```bash
+> micromamba create -n openfec -c conda-forge python=3.11 ipopt=3.14.20
+> micromamba activate openfec
+> pip install -e ".[plot,data,biochem,cobrak,dev]"
+> ```
+> **Gurobi solver caveat**: `cobrak` pulls in `gurobipy`, which can hijack COBRApy's default LP solver and fail if you do not have a Gurobi license. `openfec` automatically falls back to `glpk`/`scipy` inside `load_cobra_model` and `from_cobra`; if you call COBRApy directly in the same environment, set `cobra.Configuration().solver = "glpk"`.
 
 ## Quickstart
 
+This snippet runs **100% offline** (`from_cobra("e_coli_core", ...)` automatically resolves to COBRApy's bundled `"textbook"` model; you may also pass `cobra.io.load_model("textbook")` directly):
+
 ```python
-import cobra, numpy as np
+import numpy as np
 from openfec import from_cobra, simulate_fec
 
-model = cobra.io.load_model("e_coli_core")
-sys_ = from_cobra(model, name="e_coli_core", disturbance_reactions=("ATPM",), disturbance_step=0.5)
+sys_ = from_cobra("e_coli_core", name="e_coli_core", disturbance_reactions=("ATPM",), disturbance_step=0.5)
 i_atp = sys_.metadata["state_index"]["atp_c"]
-res = simulate_fec(sys_, Q=np.full(sys_.nx, 0.05), R=np.full(sys_.nu, 1.0), t_init=-0.2, t_end=1.3,
-                   dt=0.05, T_horizon=0.3, key_state_idx=i_atp, discretization="implicit_euler")
-print(res["metrics"]["converged"], res["metrics"]["control_effort"], res["metrics"]["settling_time_2pct"])
+res = simulate_fec(
+    sys_,
+    Q=np.full(sys_.nx, 0.05),
+    R=np.full(sys_.nu, 1.0),
+    t_init=-0.2,
+    t_end=1.3,
+    dt=0.05,
+    T_horizon=0.3,
+    key_state_idx=i_atp,
+    discretization="implicit_euler",
+    ode_space="log",
+)
+m = res["metrics"]
+print(m["converged"], m["control_effort"], 1.0 - m["key_state_min_post"], m["settling_time_2pct"])
 ```
 
-A runnable version is in `examples/quickstart_custom_gem.py`. `simulate_fec` returns trajectories (`t`, `x`, `u`, `v`, `w`) and a `metrics` dict with the columns defined above.
+A runnable CLI version is in `examples/quickstart_custom_gem.py`. `simulate_fec` returns a dict with keys `t`, `x`, `u`, `v`, `w`, `converged`, and `metrics` (the exact `metrics` keys are listed in [Formulation](#formulation)).
 
-Output columns of the benchmark CSVs (`results/phase3/`): model or species id, kinetics mode or source, sweep parameters (`o2_cap`, `shock_frac`, `R_scale`, ...), `converged`, `control_effort`, `atp_undershoot`, `settling_time_2pct`, `max_slack`, `elapsed_sec`. Per-file schemas are listed in the [dataset card](results/phase3/dataset_card_OpenFEC_Bench.md).
+### Use OpenFEC on your own GEM
+
+Compile any local COBRApy JSON/SBML model with `from_cobra`, optionally overlay enzyme $K_m$ / $V_{\max}$ / allosteric data via `apply_kinetic_table`, and simulate with the sparse implicit-Euler log-space controller:
+
+```python
+import numpy as np
+from openfec import apply_kinetic_table, from_cobra, simulate_fec
+
+# 1. Load your SBML (.xml) or JSON (.json) model and compile to a pFBA-centered FEC system
+base_sys = from_cobra(
+    "data/external/ich360_model.json",
+    disturbance_reactions=("ATPM",),
+    disturbance_step=0.3,
+)
+
+# 2. Optional: apply Michaelis-Menten K_m (mM) and reference concentration x_mM
+kinetics = [
+    {"reaction_id": "PFK", "substrate_id": "f6p_c", "km_mM": 0.16, "x_mM": 0.60},
+    {"reaction_id": "PYK", "substrate_id": "pep_c", "km_mM": 0.31, "x_mM": 0.18},
+]
+sys_kin = apply_kinetic_table(base_sys, kinetics, default_x_mM=0.188)
+
+# 3. Simulate closed-loop response (implicit_euler + log-space ODE recommended for GEMs)
+i_key = sys_kin.metadata["state_index"]["atp_c"]
+res = simulate_fec(
+    sys_kin,
+    Q=np.full(sys_kin.nx, 0.05),
+    R=np.full(sys_kin.nu, 1.0),
+    t_init=-0.2,
+    t_end=1.3,
+    dt=0.05,
+    T_horizon=0.3,
+    key_state_idx=i_key,
+    discretization="implicit_euler",
+    ode_space="log",
+)
+print(res["metrics"])
+```
+
+Output columns of the benchmark CSVs (`results/phase3/`): model or species id, kinetics mode or source, sweep parameters (`o2_cap`, `shock_frac`, `R_scale`, ...), `converged`, `control_effort`, `atp_undershoot` (`= 1 - key_state_min_post`), `settling_time_2pct`, `max_slack`, `elapsed_sec`. Per-file schemas are listed in the [dataset card](results/phase3/dataset_card_OpenFEC_Bench.md).
 
 ## Summary results
 
@@ -81,28 +164,36 @@ Run counts (`v0.2.0`): `53,627` unique Phase 3 structured sweep rows (`5,600` un
 
 ## Reproducibility
 
-| Task | Command |
-|---|---|
-| Unit tests | `python -W default -m unittest discover -s tests -v` |
-| Toy prototype check | `python run_phase0_demo.py` |
-| Fetch / build external tables | `python scripts/fetch_external_benchmarks.py`, `python scripts/build_external_tables.py` |
-| Experimental validation (Ishii, Yao, Millard) | `python scripts/validate_exp_ecoli.py` |
-| Statistical rigor CIs & FDR report | `python scripts/compute_benchmark_stats.py` |
-| Biochemical data QA audit (`--live` optional) | `python scripts/audit_biochem_data.py` |
-| Stage dataset package | `python scripts/pack_hf_release.py [--out-dir hf_release/OpenFEC-Bench]` |
+Normalized external tables in `data/external/` are **already committed/prebuilt** in this repository, so unit tests, validation, statistical analysis, offline QA, and release staging work without network access.
 
-Sweep drivers are in `openfec/phase3_extra.py` and `openfec/multispecies.py`; the full sweeps were run on multiple local workers.
+| Task | Command | Prerequisites | Main Outputs |
+|---|---|---|---|
+| Unit tests | `python -W default -m unittest discover -s tests -v` | Core, offline (`[dev]` for `pytest`/`ruff`) | Test pass/fail report |
+| Toy prototype check | `python run_phase0_demo.py` | `[plot]`, offline | `results/phase0_*.{png,json}` |
+| Fetch / rebuild external tables | `python scripts/fetch_external_benchmarks.py`, `python scripts/build_external_tables.py` | `[data]` + network (prebuilt in `data/external/`; full rebuild also needs Park 2016 `.mat` & MetaNetX `chem_xref.tsv` in `data/cache/`, or pass `--skip-missing-cache`) | `data/external/*` |
+| Experimental validation (Ishii, Yao, Millard) | `python scripts/validate_exp_ecoli.py` | `[plot]`, offline | `results/phase3/exp_validation_{summary.json,anchoring.png}` (`--out-dir`) |
+| Statistical rigor CIs & FDR report | `python scripts/compute_benchmark_stats.py` | Core, offline | `results/phase3/statistical_rigor_summary.json`, `docs/STATISTICAL_ANALYSIS{,.zh-CN}.md` |
+| Biochemical data QA audit | `python scripts/audit_biochem_data.py [--live]` | Core, offline (`[biochem]`/`rdkit` enables full SMILES/InChIKey & pH 7.4 checks; optional `--live` queries PubChem PUG-REST & UniProtKB REST directly over HTTPS) | `results/biochem_qa_report.json` (`--output`) |
+| Stage dataset package | `python scripts/pack_hf_release.py [--out-dir hf_release/OpenFEC-Bench]` | Core, offline | `hf_release/OpenFEC-Bench/` + `manifest.json` |
+
+Benchmark sweep drivers are `sweep_phase1.py`, `sweep_phase2.py`, `sweep_phase3.py`, `bridge_track2_fec.py`, and the end-to-end automation script `scripts/run_gcp_v02_rerun.sh` (backed by library helpers in `openfec/phase3_extra.py` and `openfec/multispecies.py`). The `v0.2.0` full benchmark suite was regenerated on a 16-vCPU Debian 12 GCP VM (`IPOPT 3.14.20 + MUMPS`, `GLPK`, `ode_space="log"`); see [docs/RESULTS.md](docs/RESULTS.md) and [docs/GCP_V02_RERUN_PLAN.md](docs/GCP_V02_RERUN_PLAN.md).
 
 ## Repository layout
 
 ```text
-openfec/    FEC-MPC engine, COBRApy adapter, COBRA-k bridge, data loaders, plotting
-scripts/    external data fetch/build, experimental validation, release packer
-track2/     GPR/UniProt/PubChem mapping helpers
-data/       external curated tables (see data/README.md)
-results/    CSV/JSON/NPZ/PNG outputs and dataset card
-docs/       detailed results, draft community posts
-tests/      unit tests
+openfec/               FEC-MPC engine, COBRApy adapter, COBRA-k bridge, kinetics, stats, QA, plotting
+examples/              standalone custom-GEM quickstart CLI (quickstart_custom_gem.py)
+scripts/               external data fetch/build, experimental validation, stats, QA audit, release packer, GCP runner
+track2/                GPR/UniProt/PubChem mapping helpers & OpenBiGG kinetics pipeline
+data/                  committed external curated tables (see data/README.md) and Track 2 / OpenBiGG inputs
+results/               CSV/JSON/NPZ/PNG outputs and HuggingFace dataset cards
+docs/                  detailed results, statistical analysis, QA audit, literature grounding, GCP runbook
+tests/                 unit, regression, and bilingual-doc tests
+run_phase0_demo.py     Phase 0 toy prototype verification script
+sweep_phase1.py        Phase 1 COBRApy steady-state & control sweep driver
+sweep_phase2.py        Phase 2 O2 atlas & kinetic sensitivity sweep driver
+sweep_phase3.py        Phase 3 multi-species, COBRA-k, five-way & scalability sweep driver
+bridge_track2_fec.py   Track 2 Pareto frontier & five-way FEC bridge driver
 ```
 
 ## Third-party data
@@ -113,9 +204,11 @@ Curated tables in `data/external/` derive from published datasets (Park 2016, Be
 
 ```bibtex
 @misc{openfecbench2026,
-  title = {OpenFEC-Bench: Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
-  year  = {2026},
-  note  = {Version 0.2.0}
+  author = {Sun, Rui},
+  title  = {OpenFEC-Bench: Closed-Loop Flux Exponent Control Benchmark for Genome-Scale Metabolic Models},
+  year   = {2026},
+  url    = {https://github.com/sun-equinox/openfec-bench},
+  note   = {Version 0.2.0; under active development and validation.}
 }
 ```
 

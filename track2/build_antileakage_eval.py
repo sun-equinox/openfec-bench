@@ -23,11 +23,23 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from openfec import __version__ as OPENFEC_VERSION
+
+
+def _import_requests() -> Any:
+    try:
+        import requests
+    except ImportError as exc:
+        raise ImportError(
+            'requests is required for online CatPred-DB fetching; install with `pip install -e ".[data]"` '
+            "or pass `--s3-data-dir` for offline execution."
+        ) from exc
+    return requests
 
 CACHE_DIR = ROOT / "data" / "cache" / "catpred_db"
 OUT_DIR = ROOT / "data" / "openbigg_kinetics"
@@ -74,7 +86,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _download_bytes(url: str, dest: Path, session: requests.Session) -> Path:
+def _download_bytes(url: str, dest: Path, session: Any) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and dest.stat().st_size > 200:
         return dest
@@ -95,7 +107,7 @@ def _list_local_csvs(s3_dir: Path) -> list[tuple[str, Path]]:
     return out
 
 
-def _list_repo_csvs(session: requests.Session) -> list[tuple[str, str]]:
+def _list_repo_csvs(session: Any) -> list[tuple[str, str]]:
     """Return list of (relative_path, download_url) from public GitHub maranasgroup/CatPred-DB."""
     out: list[tuple[str, str]] = []
     r = session.get(GH_API, timeout=30)
@@ -124,7 +136,7 @@ def _list_repo_csvs(session: requests.Session) -> list[tuple[str, str]]:
     return out
 
 
-def _read_source_csv(rel: str, src: str | Path, session: requests.Session | None) -> pd.DataFrame | None:
+def _read_source_csv(rel: str, src: str | Path, session: Any | None) -> pd.DataFrame | None:
     if isinstance(src, Path):
         local = src
     else:
@@ -223,7 +235,7 @@ def _infer_bin(name: str) -> str:
 def _build_param_eval(
     param: str,
     repo_files: list[tuple[str, str | Path]],
-    session: requests.Session | None,
+    session: Any | None,
     n_per_bin: int = 160,
     seed: int = 42,
     allow_leakage: bool = False,
@@ -328,7 +340,7 @@ def main(argv: list[str] | None = None) -> None:
     out_dir: Path = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    session: requests.Session | None = None
+    session: Any | None = None
     repo_files: list[tuple[str, str | Path]]
     if args.s3_data_dir is not None:
         data_source = "local_s3_capsule_data_update"
@@ -342,8 +354,9 @@ def main(argv: list[str] | None = None) -> None:
             "zero-leakage CatPred OOD reproduction.",
             flush=True,
         )
+        requests = _import_requests()
         session = requests.Session()
-        session.headers.update({"User-Agent": "OpenFEC-Bench/0.3 (anti-leakage)"})
+        session.headers.update({"User-Agent": f"OpenFEC-Bench/{OPENFEC_VERSION} (anti-leakage)"})
         repo_files = list(_list_repo_csvs(session))
         if not repo_files:
             raise RuntimeError("No CSV files discovered in CatPred-DB.")
@@ -371,7 +384,7 @@ def main(argv: list[str] | None = None) -> None:
         df_kc_eval.to_csv(out_dir / "eval_brenda_kcat_ood.csv", index=False)
 
     # Leakage audit vs OpenBiGG-Kinetics unique proteins
-    prot_path = OUT_DIR / "openbigg_unique_proteins.csv"
+    prot_path = out_dir / "openbigg_unique_proteins.csv"
     audit_summary: dict[str, Any] = {}
     if prot_path.exists():
         df_prot = pd.read_csv(prot_path)

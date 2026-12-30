@@ -77,7 +77,13 @@ if [[ "${SKIP_SETUP}" != "true" ]]; then
   if ! command -v micromamba >/dev/null 2>&1; then
     echo "[v0.2:setup] Installing micromamba into ~/.local/bin..."
     mkdir -p "$HOME/.local/bin"
-    curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj -C "$HOME/.local/bin" --strip-components=1 bin/micromamba
+    ARCH="$(uname -m)"
+    case "${ARCH}" in
+      x86_64) MAMBA_SUBDIR="linux-64" ;;
+      aarch64|arm64) MAMBA_SUBDIR="linux-aarch64" ;;
+      *) echo "[ERROR] Unsupported Linux architecture for micromamba: ${ARCH}" >&2; exit 2 ;;
+    esac
+    curl -Ls "https://micro.mamba.pm/api/micromamba/${MAMBA_SUBDIR}/latest" | tar -xvj -C "$HOME/.local/bin" --strip-components=1 bin/micromamba
   fi
 
   if [[ ! -d "${MAMBA_ROOT_PREFIX}/envs/${ENV_NAME}" ]]; then
@@ -125,13 +131,21 @@ else
   PY_RUN=(python3)
 fi
 
-echo "[v0.2:preflight] Verifying native IPOPT + COBRA-k + e_coli_core inputs + NADH QA..."
+echo "[v0.2:preflight] Verifying native IPOPT + COBRA-k + glpk solver + e_coli_core inputs + NADH QA..."
 "${PY_RUN[@]}" - <<'PY'
 import json
 from pathlib import Path
+import cobra
+from cobra.flux_analysis import pfba
 import pandas as pd
 from openfec.biochem_qa import HAS_RDKIT, validate_smiles
+from openfec.cobra_adapter import load_cobra_model
 from openfec.cobrak_bridge import has_native_cobrak, has_native_ipopt
+
+# Protect against cobrak pulling in unlicensed gurobipy as default COBRApy solver
+cobra.Configuration().solver = "glpk"
+sol = pfba(load_cobra_model("textbook"))
+assert sol.status == "optimal", f"Preflight textbook pFBA failed: {sol.status}"
 
 assert has_native_cobrak(), "COBRA-k is not installed in this environment!"
 assert has_native_ipopt(), "Native IPOPT (with MUMPS) is not available!"
@@ -169,13 +183,32 @@ if [[ "${RUN_CATPRED_DELTA}" == "true" ]]; then
       --threads "${WORKERS}"
   echo "[v0.2:stage0] Refreshing OpenBiGG consensus & Track 2 FEC metrics..."
   "${PY_RUN[@]}" track2/analyze_openbigg_kinetics.py
-  "${PY_RUN[@]}" bridge_track2_fec.py --fiveway --workers "${WORKERS}"
+  "${PY_RUN[@]}" bridge_track2_fec.py --fiveway --ode-space "${ODE_SPACE}" --workers "${WORKERS}"
 fi
 
 OUT_DIR="results/phase3"
 if [[ "${MODE}" == "smoke" ]]; then
   OUT_DIR="results/phase3_smoke"
 fi
+
+echo "[v0.2:prewarm] Pre-warming BiGG model cache in single process before multiprocessing..."
+"${PY_RUN[@]}" - "${MODE}" <<'PY'
+import json
+import sys
+from pathlib import Path
+from openfec.multispecies import CATALOG_OUT, load_bigg_model
+
+mode = sys.argv[1] if len(sys.argv) > 1 else "full"
+if CATALOG_OUT.exists():
+    models = [r["model_id"] for r in json.loads(CATALOG_OUT.read_text(encoding="utf-8")) if r.get("feasible")]
+else:
+    models = ["e_coli_core", "iAB_RBC_283", "iIT341"]
+if mode == "smoke":
+    models = [m for m in ("e_coli_core", "iAB_RBC_283", "iIT341", "iML1515") if m in models or m == "iML1515"]
+for mid in models:
+    load_bigg_model(mid)
+print(f"[v0.2:prewarm] Cached {len(models)} BiGG models cleanly.")
+PY
 
 SWEEP_ARGS=(
   sweep_phase3.py
@@ -209,6 +242,9 @@ if [[ "${RUN_CATPRED_DELTA}" == "true" ]]; then
 fi
 if [[ -f "docs/STATISTICAL_ANALYSIS.md" ]]; then
   TAR_ITEMS+=("docs/STATISTICAL_ANALYSIS.md")
+fi
+if [[ -f "docs/STATISTICAL_ANALYSIS.zh-CN.md" ]]; then
+  TAR_ITEMS+=("docs/STATISTICAL_ANALYSIS.zh-CN.md")
 fi
 if [[ "${INCLUDE_PHASE12}" == "true" ]]; then
   if [[ "${MODE}" == "smoke" ]]; then

@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from ._mpl_style import ensure_agg_backend, save_figure
@@ -22,6 +21,8 @@ def plot_track2_threeway(
 ) -> None:
     """Render 3-panel Track 2 closed-loop comparison figure."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.9))
 
     # --- Panel A: Three-way Pareto ---
@@ -137,6 +138,8 @@ def plot_track2_fiveway(
     CatPred (mean +/- UQ) vs GotEnzymes2 on e_coli_core.
     """
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 3, figsize=(16.2, 5.2))
 
     # --- Panel A: Five-Way Pareto ---

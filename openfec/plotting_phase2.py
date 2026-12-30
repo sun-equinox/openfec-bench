@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from ._mpl_style import ensure_agg_backend, save_figure
@@ -18,6 +17,8 @@ def plot_phase2_o2_atlas(
 ) -> None:
     """Plot regulatory effort surge across O2 caps and overlaid viability boundaries."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(12.6, 5.2))
     o2_vals = np.sort(df_o2["o2_cap"].unique())
 
@@ -91,6 +92,8 @@ def plot_phase2_o2_atlas(
 def plot_phase2_kinetics(df_kin: pd.DataFrame, out_path: str | Path) -> None:
     """Plot 2D allostery & saturation sensitivity heatmaps."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(12.6, 5.1))
 
     g1 = df_kin[(df_kin["grid"] == "sub_vs_pfk") & (df_kin["converged"])]
@@ -128,6 +131,8 @@ def plot_phase2_kinetics(df_kin: pd.DataFrame, out_path: str | Path) -> None:
 def plot_phase2_mc_pareto(df_mc: pd.DataFrame, out_path: str | Path) -> None:
     """Plot Monte Carlo kinetic ensemble Pareto uncertainty bands vs baseline."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(12.4, 5.1))
     conv = df_mc[df_mc["converged"]].copy()
     ens = conv[~conv["is_baseline"]]
@@ -174,6 +179,8 @@ def plot_phase2_mc_pareto(df_mc: pd.DataFrame, out_path: str | Path) -> None:
 def plot_phase2_aux_systems(df_aux: pd.DataFrame, out_path: str | Path) -> None:
     """Plot 2x2 summary for System 2 (cross-feeding) and System 3 (mito coupling)."""
     ensure_agg_backend()
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(2, 2, figsize=(12.2, 8.6))
 
     s2_map = df_aux[(df_aux["subkind"] == "sys2_ratio_shock") & (df_aux["converged"])]
