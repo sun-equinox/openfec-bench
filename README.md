@@ -1,6 +1,6 @@
 # OpenFEC-Bench
 
-Status: `v0.2.0` (regenerated full benchmark suite with fixed Jacobian/MPC, log-space ODE, genuine `e_coli_core` COBRA-k IPOPT NLP, and NADH-patched CatPred inputs). Provisional license: All Rights Reserved (see [LICENSE](LICENSE)).
+Status: `v0.2.0`, under active development and ongoing validation (regenerated full benchmark suite with fixed Jacobian/MPC, log-space ODE, genuine `e_coli_core` COBRA-k IPOPT NLP, and NADH-patched CatPred inputs). Interfaces, schemas, and results may continue to change. Provisional license: All Rights Reserved (see [LICENSE](LICENSE)); a more permissive open-source license is planned once the project matures.
 
 OpenFEC-Bench extends Flux Exponent Control (FEC; Xiao, Li & Doyle, ACC 2023) from small hand-built networks to COBRApy / BiGG genome-scale metabolic models. It provides:
 
@@ -119,4 +119,4 @@ Curated tables in `data/external/` derive from published datasets (Park 2016, Be
 
 Primary references: Xiao, Li & Doyle (2023), *Flux exponent control predicts metabolic dynamics from network structure*, ACC 2023 (`10.23919/ACC55779.2023.10156281`); Ebrahim et al. (2013), COBRApy, *BMC Systems Biology* 7:74 (`10.1186/1752-0509-7-74`); Bekiaris & Klamt (2026), COBRA-k, *Science Advances* 12(4):eaeb3022 (`10.1126/sciadv.aeb3022`); Corrao et al. (2025), `iCH360`, *PLOS Computational Biology* 21(10):e1013564 (`10.1371/journal.pcbi.1013564`); Boorla & Maranas (2025), CatPred, *Nature Communications* 16:2072 (`10.1038/s41467-025-57215-9`); Lyu et al. (2026), GotEnzymes2, *Nucleic Acids Research* 54(D1):D583–D592 (`10.1093/nar/gkaf1053`). Complete verified DOIs/PMIDs are in [CITATION.cff](CITATION.cff), [data/README.md](data/README.md), and [docs/LITERATURE_AND_BENCHMARK_GROUNDING.md](docs/LITERATURE_AND_BENCHMARK_GROUNDING.md).
 
-License: All Rights Reserved, non-commercial academic evaluation only. Third-party datasets keep their original licenses.
+License: All Rights Reserved, non-commercial academic evaluation only (provisional while under active development; a more permissive license is planned once the project matures). Third-party datasets keep their original licenses.

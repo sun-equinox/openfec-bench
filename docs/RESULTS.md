@@ -1,6 +1,6 @@
 # OpenFEC-Bench Results (`v0.2.0`)
 
-> **v0.2.0 Full Regeneration**: All Phase 3 dynamic tables and Track 2 / OpenBiGG NADH-patched predictions were regenerated on a 16-vCPU Debian 12 GCP VM (`openfec-v02-rerun`, `IPOPT 3.14.20 + MUMPS`, `GLPK`, `ode_space="log"`, fixed `-diag(bc)` Jacobian & MPC horizon indexing), resolving the `v0.1.0-alpha` snapshot errata.
+> **v0.2.0 Status**: `v0.2.0` remains under active development and ongoing validation (provisional All Rights Reserved license; a more permissive license is planned once matured). All Phase 3 dynamic tables and Track 2 / OpenBiGG NADH-patched predictions were regenerated on a 16-vCPU Debian 12 GCP VM (`openfec-v02-rerun`, `IPOPT 3.14.20 + MUMPS`, `GLPK`, `ode_space="log"`, fixed `-diag(bc)` Jacobian & MPC horizon indexing), resolving the `v0.1.0-alpha` snapshot errata.
 
 Total unique runs in `v0.2.0`: `53,627` Phase 3 structured sweep rows (clean uniform `400`-job grid per species in `phase3_cross_species.csv`) plus `350` Track 2 five-way Pareto rows (**`53,977` unique runs**), plus `20` scalability timing rows and `42` stored SciML trajectories (`14` single-track + `28` dual-track).
 

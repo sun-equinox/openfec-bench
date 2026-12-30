@@ -2,10 +2,10 @@ All Rights Reserved — Non-Commercial Academic Viewing & Evaluation Only
 
 Copyright (c) 2026 sun-equinox / OpenFEC-Bench Authors.
 
-1. Scope of This Version (`v0.1.0-alpha`)
+1. Scope of This Version (`v0.2.0`)
 This repository and its original code, benchmark scripts, figures, documentation,
-and generated datasets are provided as a first release (`v0.1.0-alpha`) that is
-still under active development and ongoing validation.
+and generated datasets are provided as an active development release (`v0.2.0`)
+that is still under active development and ongoing validation.
 
 2. Permitted Uses
 Permission is granted solely to view this repository and run local copies for
@@ -24,9 +24,10 @@ Without prior written permission from the copyright holder, you may NOT:
     evaluate commercial models or commercial services.
 
 4. Future Licensing
-This restrictive license applies provisionally to `v0.1.0-alpha`. A more
-permissive open-source or Creative Commons license may be granted in future
-releases at the copyright holder's sole discretion.
+This restrictive license applies provisionally to `v0.2.0` (and earlier
+`v0.1.0-alpha` releases) while the project remains under active development. A
+more permissive open-source or Creative Commons license may be granted in future
+releases once the project matures, at the copyright holder's sole discretion.
 
 5. Third-Party Upstream Materials
 Nothing in this license grants or restricts rights in third-party upstream models,

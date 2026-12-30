@@ -19,7 +19,7 @@ version: 0.2.0
 
 # OpenFEC-Bench (`v0.2.0`)
 
-Status: `v0.2.0`, regenerated full benchmark suite (`ode_space="log"`, fixed `-diag(bc)` Jacobian & MPC horizon indexing, genuine `e_coli_core` IPOPT NLP, and NADH-patched CatPred inputs).
+Status: `v0.2.0`, under active development and ongoing validation (regenerated full benchmark suite with `ode_space="log"`, fixed `-diag(bc)` Jacobian & MPC horizon indexing, genuine `e_coli_core` IPOPT NLP, and NADH-patched CatPred inputs). File schemas and results may continue to evolve; provisional license is All Rights Reserved pending a more permissive license once matured.
 
 **OpenFEC-Bench** extends Flux Exponent Control (FEC; Xiao, Li & Doyle, *ACC* 2023) to `COBRApy`/BiGG genome-scale metabolic models. This package provides tabular benchmark sweeps, closed-loop SciML trajectories, summary JSONs, and figures covering:
 
