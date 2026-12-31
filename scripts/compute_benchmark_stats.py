@@ -359,17 +359,17 @@ def render_markdown(summary: dict[str, Any]) -> str:
         "",
         "**Language / 语言**: **English** | [简体中文](STATISTICAL_ANALYSIS.zh-CN.md)",
         "",
-        "> **Methodology**: Computed deterministically (`seed=42`, `n_boot=10,000`, Wilson 95% CIs, paired Wilcoxon signed-rank / Mann-Whitney U tests, Cliff's delta / rank-biserial effect sizes, Benjamini-Hochberg FDR) over the `v0.2.0` regenerated CSVs in `results/phase3/` (`ode_space='log'`, fixed `-diag(bc)` Jacobian & MPC horizon indexing, NADH-patched CatPred inputs, and genuine `e_coli_core` IPOPT NLP).",
+        "> **Methodology**: Computed deterministically (`seed=42`, `n_boot=10,000`, Wilson 95% CIs, paired Wilcoxon signed-rank / Mann-Whitney U tests, Cliff's delta / rank-biserial effect sizes, and Benjamini-Hochberg FDR correction) over the regenerated `v0.2.0` CSVs in `results/phase3/` (`ode_space='log'`, fixed `-diag(bc)` Jacobian and MPC horizon indexing, NADH-patched CatPred inputs, and genuine `e_coli_core` IPOPT NLP).",
         "",
         "## 1. Benchmark Run Inventory & Overlap Audit",
         "",
         f"- Unique Phase 3 sweep rows: **{inv['unique_phase3_sweep_rows']:,}** (`phase3_scalability.csv` adds {inv['scalability_rows']} timing rows separately).",
-        f"- Track 2 five-way Pareto rows: **{inv['track2_fiveway_rows']:,}** -> Total unique benchmark runs: **{inv['total_unique_benchmark_runs']:,}**.",
+        f"- Track 2 five-way Pareto rows: **{inv['track2_fiveway_rows']:,}**; total unique benchmark runs: **{inv['total_unique_benchmark_runs']:,}**.",
         f"- Overlap audit: {inv['overlap_note']}",
         "",
         "## 2. Five-Way Kinetics Sensitivity (`phase3_fiveway_closedloop.csv`, n=1,175)",
         "",
-        "Because `phase3_fiveway_closedloop.csv` pools two networks whose control efforts differ by ~30x (`e_coli_core`: n=15/det, 750 UQ; `iML1515`: n=10/det, 300 UQ), both **pooled** and **model-stratified** results are reported below (converged-only; all-row statistics are included in `results/phase3/statistical_rigor_summary.json`). Deterministic comparisons use **matched converged pairs** across identical `(model, R_scale)` grids.",
+        "Because `phase3_fiveway_closedloop.csv` pools two networks whose control efforts differ by ~30x (`e_coli_core`: n=15/det, 750 UQ; `iML1515`: n=10/det, 300 UQ), both **pooled** and **model-stratified** results are reported below (converged runs only; all-row statistics are included in `results/phase3/statistical_rigor_summary.json`). Deterministic comparisons use **matched converged pairs** across identical `(model, R_scale)` grids.",
         "",
     ]
 
@@ -441,10 +441,10 @@ def render_markdown(summary: dict[str, Any]) -> str:
     ich, ec = ck["ich360"], ck["e_coli_core_threeway"]
     nr = ich["nlp_vs_lp_mean_ratio"]
     lines.extend([
-        "## 4. Steady-State vs Dynamic Comparison (`COBRA-k` & `FEC-MPC`)",
+        "## 4. Steady-State vs Dynamic Comparison (`COBRA-k` and `FEC-MPC`)",
         "",
-        f"- **`iCH360` (`phase3_cobrak_ich360.csv`, n={ich['n_rows']})**: `{ich['n_nlp_optimal']}/{ich['n_rows']}` `optimal_kappa_gamma`. NLP/LP mean biomass ratio = **{_fmt(nr['ratio'], 4)}** (95% paired bootstrap CI [{_fmt(nr['ci_low'], 4)}, {_fmt(nr['ci_high'], 4)}], change **{_fmt(nr['pct_change'], 2)}%**; Wilcoxon `p = {_fmt_p(ich['nlp_vs_lp_wilcoxon']['p_value'])}`, `r_rb = {_fmt(ich['nlp_vs_lp_wilcoxon']['rank_biserial'], 3)}`). FEC convergence = **{100*ich['fec_convergence']['rate']:.2f}%** [95% Wilson CI {100*ich['fec_convergence']['ci_low']:.2f}%, {100*ich['fec_convergence']['ci_high']:.2f}%]. Low vs high O2 (`<=12` vs `>12`) FEC effort ratio = **{_fmt(ich['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x** (MWU `p = {_fmt_p(ich['fec_effort_low_vs_high_o2_mwu']['p_value'])}`, Cliff's delta = `{_fmt(ich['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`).",
-        f"- **`e_coli_core` (`phase3_cobrak_threeway.csv`, n={ec['n_rows']})**: `{ec.get('n_nlp_optimal', 0)}/{ec['n_rows']}` `optimal_kappa_gamma` (`{ec['n_nlp_failed_lp_fallback']}/{ec['n_rows']}` LP fallback; `max|LP - pFBA| = {ec['max_abs_lp_minus_pfba']:.2e}`). FEC convergence = **{100*ec['fec_convergence']['rate']:.2f}%** [95% Wilson CI {100*ec['fec_convergence']['ci_low']:.2f}%, {100*ec['fec_convergence']['ci_high']:.2f}%]. Low vs high O2 FEC effort ratio = **{_fmt(ec['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x** (MWU `p = {_fmt_p(ec['fec_effort_low_vs_high_o2_mwu']['p_value'])}`, Cliff's delta = `{_fmt(ec['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`).",
+        f"- **`iCH360` (`phase3_cobrak_ich360.csv`, n={ich['n_rows']})**: `{ich['n_nlp_optimal']}/{ich['n_rows']}` `optimal_kappa_gamma`. NLP/LP mean biomass ratio = **{_fmt(nr['ratio'], 4)}** (95% paired bootstrap CI [{_fmt(nr['ci_low'], 4)}, {_fmt(nr['ci_high'], 4)}], change **{_fmt(nr['pct_change'], 2)}%**; Wilcoxon `p = {_fmt_p(ich['nlp_vs_lp_wilcoxon']['p_value'])}`, `r_rb = {_fmt(ich['nlp_vs_lp_wilcoxon']['rank_biserial'], 3)}`). FEC convergence = **{100*ich['fec_convergence']['rate']:.2f}%** (95% Wilson CI [{100*ich['fec_convergence']['ci_low']:.2f}%, {100*ich['fec_convergence']['ci_high']:.2f}%]). Low vs high O2 (`<=12` vs `>12`) FEC effort ratio = **{_fmt(ich['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x** (MWU `p = {_fmt_p(ich['fec_effort_low_vs_high_o2_mwu']['p_value'])}`, Cliff's delta = `{_fmt(ich['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`).",
+        f"- **`e_coli_core` (`phase3_cobrak_threeway.csv`, n={ec['n_rows']})**: `{ec.get('n_nlp_optimal', 0)}/{ec['n_rows']}` `optimal_kappa_gamma` (`{ec['n_nlp_failed_lp_fallback']}/{ec['n_rows']}` LP fallback; `max|LP - pFBA| = {ec['max_abs_lp_minus_pfba']:.2e}`). FEC convergence = **{100*ec['fec_convergence']['rate']:.2f}%** (95% Wilson CI [{100*ec['fec_convergence']['ci_low']:.2f}%, {100*ec['fec_convergence']['ci_high']:.2f}%]). Low vs high O2 FEC effort ratio = **{_fmt(ec['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x** (MWU `p = {_fmt_p(ec['fec_effort_low_vs_high_o2_mwu']['p_value'])}`, Cliff's delta = `{_fmt(ec['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`).",
         "",
         f"## 5. Scalability Power-Law Sensitivity (`phase3_scalability.csv`, n={summary['scalability']['n_rows']})",
         "",
@@ -462,7 +462,7 @@ def render_markdown(summary: dict[str, Any]) -> str:
     ie_nz = summary["scalability"]["step_ms_vs_nz_qp"].get("implicit_euler", {}).get("converged_only", {})
     lines.extend([
         "",
-        f"Note: Rich-medium models (`nv >= 485`) use a shorter MPC horizon (`N = 3`, `dt = 0.1`, `T = 0.3`) than standard-medium models (`N = 5`, `dt = 0.05`, `T = 0.25`), which confounds `avg_step_ms` vs `nv`. Fitting against QP decision dimension `nz_qp` resolves this confounding (`R^2 = {_fmt(ie_nz.get('r_squared'), 3)}` on converged `implicit_euler`, `b = {_fmt(ie_nz.get('exponent'), 3)}`, near-linear `O(nz_qp)` scaling):",
+        f"Note: Rich-medium models (`nv >= 485`) use a shorter MPC horizon (`N = 3`, `dt = 0.1`, `T = 0.3`) than standard-medium models (`N = 5`, `dt = 0.05`, `T = 0.25`), which confounds `avg_step_ms` vs `nv`. Fitting against the QP decision dimension `nz_qp` resolves this confounding (`R^2 = {_fmt(ie_nz.get('r_squared'), 3)}` on converged `implicit_euler`, `b = {_fmt(ie_nz.get('exponent'), 3)}`, near-linear `O(nz_qp)` scaling):",
         "",
         "| Metric | Method | Subset | n | Exponent `b` | R^2 | 95% Student-t CI | LOO Range |",
         "|---|---|---|---:|---:|---:|---|---|",
@@ -484,22 +484,23 @@ def render_markdown(summary: dict[str, Any]) -> str:
 def render_markdown_zh(summary: dict[str, Any]) -> str:
     """Render concise publication-grade Simplified Chinese statistical analysis report."""
     inv = summary["inventory"]
+    domain_zh = {"Bacteria": "细菌", "Eukaryota": "真核生物", "Archaea": "古菌"}
     lines: list[str] = [
         "# OpenFEC-Bench 统计严谨性分析（`results/phase3/`）",
         "",
         "**Language / 语言**: [English](STATISTICAL_ANALYSIS.md) | **简体中文**",
         "",
-        "> **方法学**：基于 `v0.2.0` 重新生成的 `results/phase3/` CSV 文件（`ode_space='log'`，已修复 `-diag(bc)` Jacobian 与 MPC 预测时域索引，包含 NADH 修补后的 CatPred 输入及真正的 `e_coli_core` IPOPT NLP），采用确定性计算（`seed=42`、`n_boot=10,000`、Wilson 95% 置信区间、配对 Wilcoxon 符号秩检验 / Mann-Whitney U 检验、Cliff's delta / 秩二列相关效应量、Benjamini-Hochberg FDR 校正）。",
+        "> **统计方法**：本报告基于 `v0.2.0` 重新生成的 `results/phase3/` CSV 数据（采用对数空间 ODE 积分 `ode_space='log'`，并应用了修复后的 `-diag(bc)` Jacobian 矩阵与 MPC 预测时域索引、经 NADH 异构体修正的 CatPred 输入以及 `e_coli_core` 真实非线性 IPOPT NLP 求解结果），以固定随机种子确定性计算得到（`seed=42`、`n_boot=10,000`、95% Wilson 置信区间、配对 Wilcoxon 符号秩检验 / Mann-Whitney U 检验、Cliff's delta 效应量与秩双列相关效应量（`r_rb`），以及 Benjamini-Hochberg 错误发现率（FDR）校正）。",
         "",
-        "## 1. 基准运行清单与重叠审计",
+        "## 1. 基准运行样本清单与重复计数审计",
         "",
-        f"- 唯一的 Phase 3 扫描行数：**{inv['unique_phase3_sweep_rows']:,}**（`phase3_scalability.csv` 另包含 {inv['scalability_rows']} 条计时行）。",
-        f"- Track 2 五路 Pareto 行数：**{inv['track2_fiveway_rows']:,}** -> 唯一基准运行总数：**{inv['total_unique_benchmark_runs']:,}**。",
-        f"- 重叠审计：`phase3_cobrak_threeway.csv`（{inv['cobrak_threeway_overlap_rows']} 行）同时出现在 `phase3_summary.json` 与 `phase3_stage2_summary.json` 中；直接相加两个 JSON 的总数会重复计算这 {inv['cobrak_threeway_overlap_rows']} 行。",
+        f"- 去重后的 Phase 3 参数扫描样本数：**{inv['unique_phase3_sweep_rows']:,}**（`phase3_scalability.csv` 另含 {inv['scalability_rows']} 条可扩展性计时记录）。",
+        f"- Track 2 五种动力学来源对比 Pareto 样本数：**{inv['track2_fiveway_rows']:,}** -> 去重后基准运行总样本数：**{inv['total_unique_benchmark_runs']:,}**。",
+        f"- 重复计数审计：`phase3_cobrak_threeway.csv`（{inv['cobrak_threeway_overlap_rows']} 行）同时计入了 `phase3_summary.json` 与 `phase3_stage2_summary.json`；若将两份汇总 JSON 的总数直接相加，会导致这 {inv['cobrak_threeway_overlap_rows']} 行被重复统计。",
         "",
-        "## 2. 五路动力学敏感性对比（`phase3_fiveway_closedloop.csv`, n=1,175）",
+        "## 2. 五种动力学来源对比敏感性分析（`phase3_fiveway_closedloop.csv`，n=1,175）",
         "",
-        "由于 `phase3_fiveway_closedloop.csv` 合并了控制代价量级相差约 30 倍的两个网络（`e_coli_core`：确定性模式每组 n=15，UQ 750；`iML1515`：确定性模式每组 n=10，UQ 300），下文同时报告**汇总（`pooled`）**与**按模型分层**的结果（仅统计收敛样本；全部样本统计量见 `results/phase3/statistical_rigor_summary.json`）。确定性模式之间的比较均基于相同 `(model, R_scale)` 网格上的**配对收敛样本**。",
+        "由于 `phase3_fiveway_closedloop.csv` 合并了两个控制代价相差约 30 倍的代谢网络（`e_coli_core`：确定性模式每组 n=15、UQ 样本 n=750；`iML1515`：确定性模式每组 n=10、UQ 样本 n=300），下文同时给出**合并样本（`pooled`）**与**按模型分层**的统计结果（仅纳入收敛样本；全样本统计量详见 `results/phase3/statistical_rigor_summary.json`）。各确定性动力学来源之间的统计检验均基于相同 `(model, R_scale)` 网格下的**同网格配对收敛样本**。",
         "",
     ]
 
@@ -507,7 +508,7 @@ def render_markdown_zh(summary: dict[str, Any]) -> str:
         st = summary["fiveway_kinetics"]["strata"][stratum]["converged_only"]
         lines.append(f"### 2.{('pooled','e_coli_core','iML1515').index(stratum)+1} 分层：`{stratum}`（仅收敛样本）")
         lines.append("")
-        lines.append("| 动力学来源 | n (收敛/总数) | 收敛率 [95% Wilson CI] | 中位控制代价 [95% Boot CI] | 中位 ATP 下冲幅度 [95% Boot CI] |")
+        lines.append("| 动力学来源 | 收敛数 / 总数 | 收敛率 [95% Wilson CI] | 控制代价中位数 [95% Boot CI] | ATP 跌落幅度中位数 [95% Boot CI] |")
         lines.append("|---|---:|---:|---:|---:|")
         for src, sdata in st["summaries"].items():
             c = sdata["convergence"]
@@ -519,7 +520,7 @@ def render_markdown_zh(summary: dict[str, Any]) -> str:
                 f"{_fmt(un['estimate'])} [{_fmt(un['ci_low'])}, {_fmt(un['ci_high'])}] |"
             )
         lines.append("")
-        lines.append("| 与 `ich360_exp_ref` 对比 | 检验方法 | 控制代价比例 [95% Boot CI] | p 值 (BH q 值) | 效应量 (r_rb / delta) | FDR<0.05 |")
+        lines.append("| 对比组（基准：`ich360_exp_ref`） | 检验方法 | 控制代价比值 [95% Boot CI] | 控制代价 p 值（BH q 值） | 效应量（`r_rb` / Cliff's delta） | FDR < 0.05 |")
         lines.append("|---|---|---:|---:|---:|:---:|")
         for comp in st["comparisons_vs_ref"]:
             et = comp["control_effort_test"]
@@ -545,12 +546,12 @@ def render_markdown_zh(summary: dict[str, Any]) -> str:
     ]
     bact_lo, bact_hi = (min(bact_vals), max(bact_vals)) if bact_vals else (float("nan"), float("nan"))
     lines.extend([
-        f"## 3. 14 物种双轨基准测试（`phase3_cross_species_dual.csv`, n={csd['n_total']:,}）",
+        f"## 3. 14 物种双轨基准评测（`phase3_cross_species_dual.csv`，n={csd['n_total']:,}）",
         "",
-        f"- 总体收敛率：**{100*oc['rate']:.2f}%**（{oc['k']}/{oc['n']}，95% Wilson CI [{100*oc['ci_low']:.2f}%, {100*oc['ci_high']:.2f}%]）。",
-        f"- 真核生物 vs 细菌物种级控制代价比例 Mann-Whitney U 检验（`n_Euk=2`，可检验细菌 `n_Bact={len(bact_vals)}`；`iSB619` 因无配对收敛样本被排除）：`p = {_fmt_p(csd['eukaryota_vs_bacteria_effort_ratio_mwu']['p_value'])}`，Cliff's delta = `{_fmt(csd['eukaryota_vs_bacteria_effort_ratio_mwu']['cliffs_delta'], 3)}`。尽管两个真核生物 GEM（`iMM904` {_fmt(r_imm, 3)}、`iAB_RBC_283` {_fmt(r_rbc, 3)}）处于分布低端，但该检验统计效能不足（`n_Euk=2`），且细菌模型比例同时跨越 `< 1` 与 `> 1`（`{_fmt(bact_lo, 3)}`–`{_fmt(bact_hi, 3)}`），因此域间（domain-level）泛化结论仍属初步。",
+        f"- 总体收敛率：**{100*oc['rate']:.2f}%**（{oc['k']}/{oc['n']}，95% Wilson CI：[{100*oc['ci_low']:.2f}%, {100*oc['ci_high']:.2f}%]）。",
+        f"- 跨生物域（真核生物 vs 细菌）物种级控制代价比值的 Mann-Whitney U 检验（`n_Euk=2`，可检验细菌数 `n_Bact={len(bact_vals)}`；`iSB619` 因无同网格配对收敛样本而剔除）：`p = {_fmt_p(csd['eukaryota_vs_bacteria_effort_ratio_mwu']['p_value'])}`，Cliff's delta 效应量 = `{_fmt(csd['eukaryota_vs_bacteria_effort_ratio_mwu']['cliffs_delta'], 3)}`。尽管两个真核生物 GEM（`iMM904`：{_fmt(r_imm, 3)}；`iAB_RBC_283`：{_fmt(r_rbc, 3)}）位于分布低端，但受限于真核样本量过小（`n_Euk=2`），统计检验效能不足，且细菌模型的控制代价比值同时跨越 `< 1` 与 `> 1`（`{_fmt(bact_lo, 3)}`–`{_fmt(bact_hi, 3)}`），因此跨生物域（真核 vs 细菌）的普适性差异尚不足以确立。",
         "",
-        "| 模型 | 域（Domain） | 收敛率 [95% Wilson CI] | 配对 n | 控制代价比例 (GE2/Top) [95% Boot CI] | Wilcoxon p (BH q) | r_rb | FDR<0.05 |",
+        "| 模型 | 生物域 | 收敛率 [95% Wilson CI] | 配对样本数 n | 控制代价比值（GE2/Top）[95% Boot CI] | Wilcoxon p 值（BH q 值） | `r_rb` | FDR < 0.05 |",
         "|---|---|---:|---:|---:|---:|---:|:---:|",
     ])
     for sp in csd["species"]:
@@ -558,8 +559,9 @@ def render_markdown_zh(summary: dict[str, Any]) -> str:
         pr = sp["effort_ratio_matched_paired"]
         wt = sp["effort_wilcoxon_paired"]
         sig = "是" if wt["significant_fdr05"] else "否"
+        dom_label = domain_zh.get(sp["domain"], sp["domain"])
         lines.append(
-            f"| `{sp['model_id']}` | {sp['domain']} | {100*c['rate']:.1f}% [{100*c['ci_low']:.1f}%, {100*c['ci_high']:.1f}%] | "
+            f"| `{sp['model_id']}` | {dom_label} | {100*c['rate']:.1f}% [{100*c['ci_low']:.1f}%, {100*c['ci_high']:.1f}%] | "
             f"{sp['n_matched_both_converged']} | {_fmt(pr['ratio'], 3)} [{_fmt(pr['ci_low'], 3)}, {_fmt(pr['ci_high'], 3)}] | "
             f"{_fmt_p(wt['p_value'])} ({_fmt_p(wt['q_value_bh'])}) | {_fmt(wt['rank_biserial'], 3)} | {sig} |"
         )
@@ -569,14 +571,14 @@ def render_markdown_zh(summary: dict[str, Any]) -> str:
     ich, ec = ck["ich360"], ck["e_coli_core_threeway"]
     nr = ich["nlp_vs_lp_mean_ratio"]
     lines.extend([
-        "## 4. 稳态与闭环动力学对比（`COBRA-k` 与 `FEC-MPC`）",
+        "## 4. 稳态优化与闭环动态控制对比（`COBRA-k` 与 `FEC-MPC`）",
         "",
-        f"- **`iCH360`（`phase3_cobrak_ich360.csv`, n={ich['n_rows']}）**：`{ich['n_nlp_optimal']}/{ich['n_rows']}` 达到 `optimal_kappa_gamma`。NLP/LP 平均生物量比例 = **{_fmt(nr['ratio'], 4)}**（95% 配对 bootstrap CI [{_fmt(nr['ci_low'], 4)}, {_fmt(nr['ci_high'], 4)}]，变化 **{_fmt(nr['pct_change'], 2)}%**；Wilcoxon `p = {_fmt_p(ich['nlp_vs_lp_wilcoxon']['p_value'])}`，`r_rb = {_fmt(ich['nlp_vs_lp_wilcoxon']['rank_biserial'], 3)}`）。FEC 收敛率 = **{100*ich['fec_convergence']['rate']:.2f}%** [95% Wilson CI {100*ich['fec_convergence']['ci_low']:.2f}%, {100*ich['fec_convergence']['ci_high']:.2f}%]。低氧 vs 高氧（`<=12` vs `>12`）FEC 控制代价比例 = **{_fmt(ich['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x**（MWU `p = {_fmt_p(ich['fec_effort_low_vs_high_o2_mwu']['p_value'])}`，Cliff's delta = `{_fmt(ich['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`）。",
-        f"- **`e_coli_core`（`phase3_cobrak_threeway.csv`, n={ec['n_rows']}）**：`{ec.get('n_nlp_optimal', 0)}/{ec['n_rows']}` 达到 `optimal_kappa_gamma`（`{ec['n_nlp_failed_lp_fallback']}/{ec['n_rows']}` 回退至 LP；`max|LP - pFBA| = {ec['max_abs_lp_minus_pfba']:.2e}`）。FEC 收敛率 = **{100*ec['fec_convergence']['rate']:.2f}%** [95% Wilson CI {100*ec['fec_convergence']['ci_low']:.2f}%, {100*ec['fec_convergence']['ci_high']:.2f}%]。低氧 vs 高氧 FEC 控制代价比例 = **{_fmt(ec['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x**（MWU `p = {_fmt_p(ec['fec_effort_low_vs_high_o2_mwu']['p_value'])}`，Cliff's delta = `{_fmt(ec['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`）。",
+        f"- **`iCH360`（`phase3_cobrak_ich360.csv`，n={ich['n_rows']}）**：`{ich['n_nlp_optimal']}/{ich['n_rows']}` 例达到 `optimal_kappa_gamma` 最优解。NLP/LP 平均生物量比值 = **{_fmt(nr['ratio'], 4)}**（95% 配对 bootstrap CI：[{_fmt(nr['ci_low'], 4)}, {_fmt(nr['ci_high'], 4)}]，相对变化 **{_fmt(nr['pct_change'], 2)}%**；Wilcoxon `p = {_fmt_p(ich['nlp_vs_lp_wilcoxon']['p_value'])}`，秩双列相关效应量 `r_rb = {_fmt(ich['nlp_vs_lp_wilcoxon']['rank_biserial'], 3)}`）。FEC 闭环收敛率 = **{100*ich['fec_convergence']['rate']:.2f}%**（95% Wilson CI：[{100*ich['fec_convergence']['ci_low']:.2f}%, {100*ich['fec_convergence']['ci_high']:.2f}%]）。低氧与高氧工况（`<=12` vs `>12`）下的 FEC 控制代价比值 = **{_fmt(ich['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x**（Mann-Whitney U `p = {_fmt_p(ich['fec_effort_low_vs_high_o2_mwu']['p_value'])}`，Cliff's delta 效应量 = `{_fmt(ich['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`）。",
+        f"- **`e_coli_core`（`phase3_cobrak_threeway.csv`，n={ec['n_rows']}）**：`{ec.get('n_nlp_optimal', 0)}/{ec['n_rows']}` 例达到 `optimal_kappa_gamma` 最优解（`{ec['n_nlp_failed_lp_fallback']}/{ec['n_rows']}` 例回退至 LP；`max|LP - pFBA| = {ec['max_abs_lp_minus_pfba']:.2e}`）。FEC 闭环收敛率 = **{100*ec['fec_convergence']['rate']:.2f}%**（95% Wilson CI：[{100*ec['fec_convergence']['ci_low']:.2f}%, {100*ec['fec_convergence']['ci_high']:.2f}%]）。低氧与高氧工况下的 FEC 控制代价比值 = **{_fmt(ec['fec_effort_low_vs_high_o2_ratio']['ratio'], 2)}x**（Mann-Whitney U `p = {_fmt_p(ec['fec_effort_low_vs_high_o2_mwu']['p_value'])}`，Cliff's delta 效应量 = `{_fmt(ec['fec_effort_low_vs_high_o2_mwu']['cliffs_delta'], 3)}`）。",
         "",
-        f"## 5. 可扩展性幂律敏感性分析（`phase3_scalability.csv`, n={summary['scalability']['n_rows']}）",
+        f"## 5. 可扩展性幂律标度敏感性分析（`phase3_scalability.csv`，n={summary['scalability']['n_rows']}）",
         "",
-        "| 方法 | 子集（相对于 `nv`） | n | 指数 `b` | R^2 | 95% Student-t CI | 95% Boot CI | LOO 范围 |",
+        "| 离散化方法 | 拟合子集（自变量 `nv`） | n | 标度指数 `b` | R^2 | 95% Student-t CI | 95% Boot CI | 留一法（LOO）范围 |",
         "|---|---|---:|---:|---:|---|---|---|",
     ])
     for meth, subs in summary["scalability"]["step_ms_vs_nv"].items():
@@ -590,9 +592,9 @@ def render_markdown_zh(summary: dict[str, Any]) -> str:
     ie_nz = summary["scalability"]["step_ms_vs_nz_qp"].get("implicit_euler", {}).get("converged_only", {})
     lines.extend([
         "",
-        f"注：富营养培养基模型（`nv >= 485`）采用比标准培养基模型（`N = 5`、`dt = 0.05`、`T = 0.25`）更短的 MPC 预测时域（`N = 3`、`dt = 0.1`、`T = 0.3`），因此会混淆 `avg_step_ms` 对 `nv` 的标度关系。改用 QP 决策变量维度 `nz_qp` 进行拟合可消除该混淆（收敛的 `implicit_euler` 子集 `R^2 = {_fmt(ie_nz.get('r_squared'), 3)}`，`b = {_fmt(ie_nz.get('exponent'), 3)}`，呈近似线性 `O(nz_qp)` 扩展）：",
+        f"注：富营养培养基模型（`nv >= 485`）采用的 MPC 预测时域（`N = 3`、`dt = 0.1`、`T = 0.3`）短于标准培养基模型（`N = 5`、`dt = 0.05`、`T = 0.25`），这会干扰 `avg_step_ms` 随反应数 `nv` 变化的标度拟合。改用 QP 决策变量维度 `nz_qp` 作为自变量进行拟合可消除这一混杂因素（在收敛的 `implicit_euler` 子集上 `R^2 = {_fmt(ie_nz.get('r_squared'), 3)}`，`b = {_fmt(ie_nz.get('exponent'), 3)}`，呈近似线性 `O(nz_qp)` 标度）：",
         "",
-        "| 指标 | 方法 | 子集 | n | 指数 `b` | R^2 | 95% Student-t CI | LOO 范围 |",
+        "| 拟合指标 | 离散化方法 | 拟合子集 | n | 标度指数 `b` | R^2 | 95% Student-t CI | 留一法（LOO）范围 |",
         "|---|---|---|---:|---:|---:|---|---|",
     ])
     for metric_key, metric_label in [("step_ms_vs_nz_qp", "avg_step_ms vs nz_qp"), ("peak_ram_mb_vs_nv", "peak_ram_mb vs nv")]:

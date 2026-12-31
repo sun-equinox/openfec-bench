@@ -8,5 +8,5 @@
   "pct_catpred_in_mc_5_95": 100.0,
   "total_jobs": 330,
   "elapsed_sec": 250.44,
-  "figure": "D:\\openfec-bench\\results\\track2\\track2_threeway_pareto.png"
+  "figure": "results/track2/track2_threeway_pareto.png"
 }

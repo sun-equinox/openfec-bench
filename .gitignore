@@ -6,6 +6,11 @@ HANDOFF.md
 WORKLOG.md
 docs/RESEARCH_REPORT_v0.1.md
 
+# Local/private operational docs & unposted drafts (not for public distribution)
+docs/DISCUSSIONS_DRAFT.md
+docs/GCP_V02_RERUN_PLAN.md
+docs/GCP_V02_RERUN_PLAN.zh-CN.md
+
 # Python artifacts
 __pycache__/
 *.py[cod]

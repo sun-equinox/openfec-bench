@@ -35,6 +35,14 @@ _R_GRID = np.logspace(np.log10(0.2), np.log10(300.0), 10).tolist()
 _BASE_CACHE: dict[str, tuple[Any, dict[str, float]]] = {}
 
 
+def _repo_rel_posix(path: Path) -> str:
+    """Return a repo-relative POSIX path, falling back to the filename if outside ROOT."""
+    try:
+        return path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
 def _get_ref() -> tuple[Any, dict[str, float]]:
     if "o2_12" not in _BASE_CACHE:
         from cobra.flux_analysis import pfba
@@ -364,7 +372,7 @@ def run_fiveway_track2(
         "converged_rate": float(df_res["converged"].mean()),
         "total_jobs": int(len(df_res)),
         "elapsed_sec": round(time.perf_counter() - t0, 2),
-        "figure": str(fig_path),
+        "figure": _repo_rel_posix(fig_path),
     }
     (out_dir / "track2_fiveway_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
@@ -503,7 +511,7 @@ def main() -> None:
         "pct_catpred_in_mc_5_95": pct_in_band,
         "total_jobs": int(len(df_res)),
         "elapsed_sec": round(time.perf_counter() - t0, 2),
-        "figure": str(fig_path),
+        "figure": _repo_rel_posix(fig_path),
     }
     (out_dir / "track2_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"[Track2 Bridge] Done in {summary['elapsed_sec']}s | conv={summary['converged_rate']*100:.1f}% | in_MC_band={summary['pct_catpred_in_mc_5_95']}%", flush=True)

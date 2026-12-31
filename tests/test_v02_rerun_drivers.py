@@ -1,4 +1,4 @@
-"""Unit and smoke tests for v0.2 Tier B + P2 rerun drivers, CLI flags, and GCP runbook."""
+"""Unit and smoke tests for v0.2 Tier B + P2 rerun drivers, CLI flags, and rerun script."""
 
 from __future__ import annotations
 
@@ -176,11 +176,9 @@ class TestV02RerunDrivers(unittest.TestCase):
             summary = json.loads((out_dir / "phase3_summary.json").read_text(encoding="utf-8"))
             self.assertEqual(summary["cobrak_ich360_reused_steady"], 6)
 
-    def test_gcp_script_and_runbook_integrity(self) -> None:
+    def test_gcp_script_integrity(self) -> None:
         sh_path = ROOT / "scripts" / "run_gcp_v02_rerun.sh"
-        md_path = ROOT / "docs" / "GCP_V02_RERUN_PLAN.md"
         self.assertTrue(sh_path.exists())
-        self.assertTrue(md_path.exists())
 
         sh_text = sh_path.read_text(encoding="utf-8")
         for token in (
@@ -234,20 +232,6 @@ class TestV02RerunDrivers(unittest.TestCase):
                     errors="replace",
                 )
                 self.assertEqual(proc.returncode, 0, f"bash -n failed: {proc.stderr or proc.stdout}")
-
-        md_text = md_path.read_text(encoding="utf-8")
-        for token in (
-            "c2d-standard-16",
-            "--run-catpred-delta",
-            "--max-run-duration=5h",
-            "--instance-termination-action=DELETE",
-            "127.0.0.1:10808",
-            "scp -O",
-            "setsid -f",
-            "gcloud compute instances delete",
-            "gcp-us-west1",
-        ):
-            self.assertIn(token, md_text, f"Missing guardrail token {token!r} in GCP_V02_RERUN_PLAN.md")
 
 
 if __name__ == "__main__":

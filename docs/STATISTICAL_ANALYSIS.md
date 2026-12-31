@@ -2,17 +2,17 @@
 
 **Language / 语言**: **English** | [简体中文](STATISTICAL_ANALYSIS.zh-CN.md)
 
-> **Methodology**: Computed deterministically (`seed=42`, `n_boot=10,000`, Wilson 95% CIs, paired Wilcoxon signed-rank / Mann-Whitney U tests, Cliff's delta / rank-biserial effect sizes, Benjamini-Hochberg FDR) over the `v0.2.0` regenerated CSVs in `results/phase3/` (`ode_space='log'`, fixed `-diag(bc)` Jacobian & MPC horizon indexing, NADH-patched CatPred inputs, and genuine `e_coli_core` IPOPT NLP).
+> **Methodology**: Computed deterministically (`seed=42`, `n_boot=10,000`, Wilson 95% CIs, paired Wilcoxon signed-rank / Mann-Whitney U tests, Cliff's delta / rank-biserial effect sizes, and Benjamini-Hochberg FDR correction) over the regenerated `v0.2.0` CSVs in `results/phase3/` (`ode_space='log'`, fixed `-diag(bc)` Jacobian and MPC horizon indexing, NADH-patched CatPred inputs, and genuine `e_coli_core` IPOPT NLP).
 
 ## 1. Benchmark Run Inventory & Overlap Audit
 
 - Unique Phase 3 sweep rows: **53,627** (`phase3_scalability.csv` adds 20 timing rows separately).
-- Track 2 five-way Pareto rows: **350** -> Total unique benchmark runs: **53,977**.
+- Track 2 five-way Pareto rows: **350**; total unique benchmark runs: **53,977**.
 - Overlap audit: phase3_cobrak_threeway.csv (486 rows) appears in both phase3_summary.json and phase3_stage2_summary.json; summing those two JSON totals double-counts 486 rows.
 
 ## 2. Five-Way Kinetics Sensitivity (`phase3_fiveway_closedloop.csv`, n=1,175)
 
-Because `phase3_fiveway_closedloop.csv` pools two networks whose control efforts differ by ~30x (`e_coli_core`: n=15/det, 750 UQ; `iML1515`: n=10/det, 300 UQ), both **pooled** and **model-stratified** results are reported below (converged-only; all-row statistics are included in `results/phase3/statistical_rigor_summary.json`). Deterministic comparisons use **matched converged pairs** across identical `(model, R_scale)` grids.
+Because `phase3_fiveway_closedloop.csv` pools two networks whose control efforts differ by ~30x (`e_coli_core`: n=15/det, 750 UQ; `iML1515`: n=10/det, 300 UQ), both **pooled** and **model-stratified** results are reported below (converged runs only; all-row statistics are included in `results/phase3/statistical_rigor_summary.json`). Deterministic comparisons use **matched converged pairs** across identical `(model, R_scale)` grids.
 
 ### 2.1 Stratum: `pooled` (Converged Only)
 
@@ -93,10 +93,10 @@ Because `phase3_fiveway_closedloop.csv` pools two networks whose control efforts
 | `iYL1228` | Bacteria | 100.0% [97.7%, 100.0%] | 80 | 1.095 [1.067, 1.113] | 7.85e-15 (1.46e-14) | 1.000 | Yes |
 | `iYO844` | Bacteria | 100.0% [97.7%, 100.0%] | 80 | 1.025 [1.011, 1.058] | 7.85e-15 (1.46e-14) | 1.000 | Yes |
 
-## 4. Steady-State vs Dynamic Comparison (`COBRA-k` & `FEC-MPC`)
+## 4. Steady-State vs Dynamic Comparison (`COBRA-k` and `FEC-MPC`)
 
-- **`iCH360` (`phase3_cobrak_ich360.csv`, n=126)**: `126/126` `optimal_kappa_gamma`. NLP/LP mean biomass ratio = **0.5901** (95% paired bootstrap CI [0.5354, 0.6411], change **-40.99%**; Wilcoxon `p = 5.90e-22`, `r_rb = -0.989`). FEC convergence = **100.00%** [95% Wilson CI 97.04%, 100.00%]. Low vs high O2 (`<=12` vs `>12`) FEC effort ratio = **3.25x** (MWU `p = 7.00e-06`, Cliff's delta = `0.464`).
-- **`e_coli_core` (`phase3_cobrak_threeway.csv`, n=486)**: `486/486` `optimal_kappa_gamma` (`0/486` LP fallback; `max|LP - pFBA| = 1.69e-02`). FEC convergence = **100.00%** [95% Wilson CI 99.22%, 100.00%]. Low vs high O2 FEC effort ratio = **2.99x** (MWU `p = 1.13e-14`, Cliff's delta = `0.405`).
+- **`iCH360` (`phase3_cobrak_ich360.csv`, n=126)**: `126/126` `optimal_kappa_gamma`. NLP/LP mean biomass ratio = **0.5901** (95% paired bootstrap CI [0.5354, 0.6411], change **-40.99%**; Wilcoxon `p = 5.90e-22`, `r_rb = -0.989`). FEC convergence = **100.00%** (95% Wilson CI [97.04%, 100.00%]). Low vs high O2 (`<=12` vs `>12`) FEC effort ratio = **3.25x** (MWU `p = 7.00e-06`, Cliff's delta = `0.464`).
+- **`e_coli_core` (`phase3_cobrak_threeway.csv`, n=486)**: `486/486` `optimal_kappa_gamma` (`0/486` LP fallback; `max|LP - pFBA| = 1.69e-02`). FEC convergence = **100.00%** (95% Wilson CI [99.22%, 100.00%]). Low vs high O2 FEC effort ratio = **2.99x** (MWU `p = 1.13e-14`, Cliff's delta = `0.405`).
 
 ## 5. Scalability Power-Law Sensitivity (`phase3_scalability.csv`, n=20)
 
@@ -110,7 +110,7 @@ Because `phase3_fiveway_closedloop.csv` pools two networks whose control efforts
 | `van_loan` | `converged_only` | 3 | 2.580 | 0.985 | [-1.52, 6.68] | [0.45, 2.84] | [0.45, 2.84] |
 | `van_loan` | `converged_standard_medium` | 3 | 2.580 | 0.985 | [-1.52, 6.68] | [0.45, 2.84] | [0.45, 2.84] |
 
-Note: Rich-medium models (`nv >= 485`) use a shorter MPC horizon (`N = 3`, `dt = 0.1`, `T = 0.3`) than standard-medium models (`N = 5`, `dt = 0.05`, `T = 0.25`), which confounds `avg_step_ms` vs `nv`. Fitting against QP decision dimension `nz_qp` resolves this confounding (`R^2 = 0.946` on converged `implicit_euler`, `b = 1.034`, near-linear `O(nz_qp)` scaling):
+Note: Rich-medium models (`nv >= 485`) use a shorter MPC horizon (`N = 3`, `dt = 0.1`, `T = 0.3`) than standard-medium models (`N = 5`, `dt = 0.05`, `T = 0.25`), which confounds `avg_step_ms` vs `nv`. Fitting against the QP decision dimension `nz_qp` resolves this confounding (`R^2 = 0.946` on converged `implicit_euler`, `b = 1.034`, near-linear `O(nz_qp)` scaling):
 
 | Metric | Method | Subset | n | Exponent `b` | R^2 | 95% Student-t CI | LOO Range |
 |---|---|---|---:|---:|---:|---|---|

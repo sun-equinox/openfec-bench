@@ -14,7 +14,7 @@ tags:
 
 **Language / 语言**: **English** | [简体中文](dataset_card_README.zh-CN.md)
 
-Multi-species genome-scale enzyme kinetics (`Km`, `kcat`) benchmark generated across **E. coli iML1515**, **S. cerevisiae Yeast9**, and **Human RECON1 (core)** with multi-model predictions (`CatPred`, `UniKP`, `CataPro`, `EITLEM`) and anti-leakage BRENDA/SABIO-RK OOD evaluation splits.
+A multi-species genome-scale enzyme kinetics (`Km`, `kcat`) benchmark spanning ***E. coli* iML1515**, ***S. cerevisiae* Yeast9**, and **Human RECON1 (core)**, combining multi-model predictions (`CatPred`, `UniKP`, `CataPro`, `EITLEM`) with anti-leakage BRENDA/SABIO-RK out-of-distribution (OOD) evaluation splits.
 
 - **Total OpenBiGG Km rows analyzed**: 5808
 - **High-disagreement outlier rate (`max_spread > 1.5 log10`)**: 0.0%

@@ -207,6 +207,33 @@ class TestUsabilityAndRepro(unittest.TestCase):
             staged_paths = {e["path"] for e in manifest["files"]}
             self.assertIn("data/statistical_rigor_summary.json", staged_paths)
 
+    def test_result_summary_jsons_have_no_personal_absolute_paths(self) -> None:
+        ignored_dirs = {
+            "raw",
+            "phase1_smoke",
+            "phase2_smoke",
+            "track2_dryrun",
+            "openbigg_dryrun",
+            "phase3_smoke",
+            "phase3_stage1b_smoke",
+        }
+        forbidden_tokens = ("/home/", "D:\\", "d:\\", "C:\\Users\\", "c:\\users\\", "D:\\\\", "C:\\\\Users\\\\")
+        results_dir = ROOT / "results"
+        checked = 0
+        for json_path in sorted(results_dir.rglob("*.json")):
+            rel_parts = json_path.relative_to(results_dir).parts
+            if rel_parts and rel_parts[0] in ignored_dirs:
+                continue
+            checked += 1
+            raw_text = json_path.read_text(encoding="utf-8")
+            for token in forbidden_tokens:
+                self.assertNotIn(
+                    token,
+                    raw_text,
+                    f"Personal absolute path token {token!r} found in {json_path.relative_to(ROOT)}",
+                )
+        self.assertGreater(checked, 0, "Expected at least one tracked JSON under results/")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,6 @@ BILINGUAL_PAIRS: list[tuple[Path, Path]] = [
         ROOT / "docs" / "LITERATURE_AND_BENCHMARK_GROUNDING.md",
         ROOT / "docs" / "LITERATURE_AND_BENCHMARK_GROUNDING.zh-CN.md",
     ),
-    (ROOT / "docs" / "GCP_V02_RERUN_PLAN.md", ROOT / "docs" / "GCP_V02_RERUN_PLAN.zh-CN.md"),
     (
         ROOT / "results" / "phase3" / "dataset_card_OpenFEC_Bench.md",
         ROOT / "results" / "phase3" / "dataset_card_OpenFEC_Bench.zh-CN.md",
